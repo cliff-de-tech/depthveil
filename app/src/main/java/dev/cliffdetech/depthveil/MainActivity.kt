@@ -1,123 +1,162 @@
 package dev.cliffdetech.depthveil
 
-import android.app.WallpaperManager
-import android.content.ComponentName
-import android.content.Intent
 import android.os.Bundle
-import android.view.View
-import android.graphics.Canvas as AndroidCanvas
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import dev.cliffdetech.depthveil.core.designsystem.DepthveilTheme
-import dev.cliffdetech.depthveil.core.model.nextMinuteDelay
-import dev.cliffdetech.depthveil.core.render.DepthRenderer
-import dev.cliffdetech.depthveil.core.render.sceneTime
-import dev.cliffdetech.depthveil.wallpaper.DepthWallpaperService
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.*
+import dagger.hilt.android.AndroidEntryPoint
+import dev.cliffdetech.depthveil.core.designsystem.*
+import dev.cliffdetech.depthveil.core.model.AppTheme
+import dev.cliffdetech.depthveil.feature.library.*
+import dev.cliffdetech.depthveil.feature.settings.*
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val vm: StudioViewModel by viewModels()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            val prefs by vm.preferences.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
-            var theme by rememberSaveable { mutableStateOf("System") }
-            DepthveilTheme(dark = when (theme) {
-                "Midnight" -> true
-                "Frost" -> false
+            val dark = when (prefs?.theme) {
+                AppTheme.MIDNIGHT -> true
+                AppTheme.FROST -> false
                 else -> systemDark
-            }) {
-                FoundationScreen(theme) { theme = it }
+            }
+            DepthveilTheme(dark) {
+                Surface(Modifier.fillMaxSize()) {
+                    val current = prefs
+                    if (current == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    } else if (!current.onboarded) {
+                        val operation by vm.operation.collectAsStateWithLifecycle()
+                        Scaffold(snackbarHost = {
+                            val host = remember { SnackbarHostState() }
+                            LaunchedEffect(operation.message) {
+                                operation.message?.let { host.showSnackbar(it); vm.dismissMessage() }
+                            }
+                            SnackbarHost(host)
+                        }) { padding ->
+                            Box(Modifier.padding(padding)) { WelcomeScreen(false, operation.busy, vm::finishOnboarding) }
+                        }
+                    } else StudioApp(vm, current.theme)
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FoundationScreen(theme: String, selectTheme: (String) -> Unit) {
-    var selected by rememberSaveable { mutableIntStateOf(0) }
-    var message by rememberSaveable { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
-    val labels = listOf("Home", "Create", "Settings")
-    val icons = listOf(Icons.Default.Home, Icons.Default.Add, Icons.Default.Settings)
-    Scaffold(
+private fun StudioApp(vm: StudioViewModel, theme: AppTheme) {
+    val projects by vm.projects.collectAsStateWithLifecycle()
+    val operation by vm.operation.collectAsStateWithLifecycle()
+    val storageBytes by vm.storedBytes.collectAsStateWithLifecycle()
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val top = listOf("home", "create", "settings")
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.import(uri)
+    }
+    val importImage = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(operation.message) {
+        operation.message?.let { snackbar.showSnackbar(it); vm.dismissMessage() }
+    }
+    LaunchedEffect(operation.openedProject) {
+        operation.openedProject?.let { nav.navigate("project/$it"); vm.consumeOpened() }
+    }
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            if (route in listOf("storage", "compatibility", "project/{id}", "guide")) {
+                TopAppBar(title = { Text(when(route) {
+                    "storage" -> "Local storage"
+                    "compatibility" -> "Compatibility experiment"
+                    "guide" -> "Privacy & welcome"
+                    else -> "Project details"
+                }) }, navigationIcon = {
+                    IconButton(onClick = { nav.popBackStack() }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                })
+            }
+        },
         bottomBar = {
-            NavigationBar {
-                labels.forEachIndexed { index, label ->
-                    NavigationBarItem(selected = selected == index, onClick = { selected = index },
-                        icon = { Icon(icons[index], contentDescription = null) }, label = { Text(label) })
+            if (route in top) NavigationBar {
+                val icons = listOf(Icons.Default.Home, Icons.Default.Add, Icons.Default.Settings)
+                top.forEachIndexed { index, destination ->
+                    NavigationBarItem(selected = route == destination, onClick = {
+                        nav.navigate(destination) {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }, icon = { Icon(icons[index], contentDescription = null) },
+                        label = { Text(listOf("Home", "Create", "Settings")[index]) })
                 }
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            when (selected) {
-                0 -> {
-                    Text("Depthveil", style = MaterialTheme.typography.headlineLarge)
-                    Text("Your wallpaper. Beyond flat.")
-                    Text("INTERNAL ENGINEERING BUILD", color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelLarge)
-                    Text("This sample validates Android wallpaper rendering and native clock compatibility. It is not the feature-complete alpha.")
-                    SamplePreview()
-                    Button(onClick = { selected = 1 }, modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xff6d28d9), contentColor = Color.White)) {
-                        Text("Open compatibility experiment")
+        NavHost(nav, startDestination = "home",
+            modifier = Modifier.padding(padding).fillMaxSize()) {
+            composable("guide") { WelcomeScreen(true, false) { nav.popBackStack() } }
+            composable("home") { LibraryScreen(projects, operation.busy, vm, importImage) { nav.navigate("project/$it") } }
+            composable("create") {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StudioMargin),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SectionHeading("Create a wallpaper", "Start with an image from your gallery.")
+                    StudioCard {
+                        Text("Choose a static JPEG, PNG or WebP.")
+                        Text("Your selected image is saved privately. No broad storage permission or image upload.")
                     }
+                    PrimaryAction("Import image", importImage, !operation.busy)
+                    if (operation.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-                1 -> {
-                    Text("Compatibility experiment", style = MaterialTheme.typography.headlineSmall)
-                    Text("Built-in sample • real clock • three rendering layers")
-                    SamplePreview()
-                    Text("Android controls the system clock and available wallpaper destinations. The system clock may overlap the sample.")
-                    Button(onClick = {
-                        val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(
-                            WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                            ComponentName(context, DepthWallpaperService::class.java))
-                        message = try {
-                            context.startActivity(intent)
-                            "System picker opened. Confirm the result on your device."
-                        } catch (_: android.content.ActivityNotFoundException) {
-                            "This device has no compatible live wallpaper picker."
-                        } catch (_: SecurityException) {
-                            "Android prevented opening the wallpaper picker."
-                        }
-                    }, modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xff6d28d9), contentColor = Color.White)) {
-                        Text("Open Android wallpaper picker")
+            }
+            composable("settings") {
+                SettingsScreen(theme, operation.busy, vm::setTheme,
+                    storage = { nav.navigate("storage") }, onboarding = { nav.navigate("guide") },
+                    compatibility = { nav.navigate("compatibility") })
+            }
+            composable("storage") {
+                LaunchedEffect(Unit) { vm.refreshStorage() }
+                StorageScreen(storageBytes, projects?.size, vm::refreshStorage)
+            }
+            composable("compatibility") { CompatibilityScreen() }
+            composable("project/{id}") { backStack ->
+                val project = projects?.firstOrNull { it.id == backStack.arguments?.getString("id") }
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StudioMargin),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (project == null) Text(if (projects == null) "Loading project…" else "Project unavailable.")
+                    else {
+                        Text(project.name, style = MaterialTheme.typography.headlineMedium)
+                        ProjectPreview(project, vm, 1024, Modifier.fillMaxWidth().height(360.dp))
+                        Text("${project.width} × ${project.height} · ${project.sizeBytes} bytes")
+                        Text("Source saved. Crop, AI extraction and Clock Studio will be integrated in subsequent milestones. This draft cannot be applied yet.")
                     }
-                    message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-                2 -> {
-                    Text("Settings", style = MaterialTheme.typography.headlineLarge)
-                    Text("Appearance", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("System", "Midnight", "Frost").forEach { option ->
-                            FilterChip(selected = theme == option, onClick = { selectTheme(option) }, label = { Text(option) })
-                        }
-                    }
-                    Text("Privacy", style = MaterialTheme.typography.titleMedium)
-                    Text("This internal build uses a bundled vector scene, requests no network or photo permissions, and has no account or tracking.")
-                    Text("Build: 0.0.1-internal • Not an alpha release",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -125,29 +164,22 @@ private fun FoundationScreen(theme: String, selectTheme: (String) -> Unit) {
 }
 
 @Composable
-private fun SamplePreview() {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        AndroidView(factory = { SampleView(it) }, modifier = Modifier.width(176.dp).height(352.dp)
-            .clip(MaterialTheme.shapes.large))
-    }
-}
-private class SampleView(context: android.content.Context) : View(context) {
-    private val renderer = DepthRenderer()
-    private val redraw = Runnable { invalidate() }
-    override fun onDraw(canvas: AndroidCanvas) {
-        super.onDraw(canvas)
-        val time = sceneTime(context)
-        renderer.draw(canvas, width, height, time.time, time.date)
-        removeCallbacks(redraw)
-        if (isShown && windowVisibility == VISIBLE) postDelayed(redraw, nextMinuteDelay(System.currentTimeMillis()))
-    }
-    override fun onWindowVisibilityChanged(visibility: Int) {
-        super.onWindowVisibilityChanged(visibility)
-        removeCallbacks(redraw)
-        if (visibility == VISIBLE) invalidate()
-    }
-    override fun onDetachedFromWindow() {
-        removeCallbacks(redraw)
-        super.onDetachedFromWindow()
+private fun WelcomeScreen(revisit: Boolean, busy: Boolean, finish: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StudioMargin),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        SectionHeading("Your wallpaper. Beyond flat.", "Welcome to Depthveil.")
+        StudioCard {
+            Text("Your images stay yours.", style = MaterialTheme.typography.titleLarge)
+            Text("Choose only the photos you want. The app keeps a private copy and does not upload it.")
+        }
+        StudioCard {
+            Text("Local AI", style = MaterialTheme.typography.titleMedium)
+            Text("The planned subject model needs an initial download. Local inference and manual editing are not yet integrated in this build.")
+        }
+        StudioCard {
+            Text("Android compatibility", style = MaterialTheme.typography.titleMedium)
+            Text("Android manages the native clock, notifications and authentication. Depthveil cannot guarantee that the native clock is hidden.")
+        }
+        PrimaryAction(if (revisit) "Close guide" else "Get started", finish, !busy)
     }
 }

@@ -1,0 +1,11 @@
+# ADR 0001 — Initial project persistence and import
+
+Status: proposed in Phase 5.2; CI and runtime verification pending.
+
+Use Hilt, Room v1 and Preferences DataStore in the existing single app module. The first schema contains projects, immutable source assets, and initial revisions. The current revision ID is resolved by a join scoped to its project; additional configuration columns, masks, presets and protected applied snapshots require explicit future migrations. No destructive migration fallback. Room exports its schema during compilation to app/schemas; review and commit generated schema before subsequent schema changes.
+
+Duplicate creates a distinct project and initial revision referencing the immutable source asset; deleting a draft removes the source only when no revisions reference it. DB changes use transactions and a process-local writer mutex. File publication precedes DB insertion, with cleanup on failure; a process death can leave unreferenced files and requires later reconciliation. The app does not apply imported projects in this milestone, so no active snapshot can reference them. Snapshot reference protection is required before application support.
+
+Image imports use Android's Photo Picker and copy the stream to private files, bounded at 32 MiB and 100 MP with a 24,000 pixel dimension limit. ImageDecoder checks actual format, rejects animation, and samples the validation/preview decode to at most 1024 pixels on the longest edge. Preserve original bytes and record SHA-256. ImageDecoder handles orientation. Import completes atomically from the user's perspective once copying begins; explicit cancellation, thumbnail cache and resource profiling are later work. No internet or broad storage permissions.
+
+The sample wallpaper engine remains isolated and cannot apply imported images. Native wallpaper behavior on A17 is still unverified. Default Android system typography is temporary until licensed brand fonts are integrated. No release, AI readiness claims or placeholder successful actions. Dependencies are pinned to compatible-era versions rather than latest. KAPT is chosen initially to avoid adding a separate Kotlin symbol processing version; evaluate KSP migration after CI.

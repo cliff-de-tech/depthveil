@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.kapt)
+    alias(libs.plugins.hilt.android)
 }
 android {
     namespace = "dev.cliffdetech.depthveil"
@@ -10,8 +12,8 @@ android {
         applicationId = "dev.cliffdetech.depthveil"
         minSdk = 31
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.0.1-internal"
+        versionCode = 2
+        versionName = "0.0.2-internal"
     }
     buildTypes {
         debug { applicationIdSuffix = ".internal" }
@@ -23,7 +25,21 @@ android {
     buildFeatures { compose = true }
 }
 kotlin { jvmToolchain(17) }
+kapt {
+    correctErrorTypes = true
+    arguments { arg("room.schemaLocation", "$projectDir/schemas") }
+}
 dependencies {
+    implementation(libs.hilt.android)
+    kapt(libs.hilt.compiler)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    kapt(libs.room.compiler)
+    implementation(libs.datastore.preferences)
+    implementation(libs.lifecycle.viewmodel.ktx)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.navigation.compose)
+    implementation(libs.coroutines.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))

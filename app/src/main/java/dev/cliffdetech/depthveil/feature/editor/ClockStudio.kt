@@ -53,7 +53,8 @@ internal fun ClockStudio(editor:EditorSession,onBackToMask:()->Unit) {
     if(preview) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             ToggleRow("Simulate OEM clock",oem){oem=it}
-            Text("Illustrative native clock placement. Android controls the real lock screen; applying imported wallpapers is not yet available.")
+            Text("Illustrative native clock placement. Android controls the real lock screen and wallpaper destinations.")
+            WallpaperApply(editor)
         }
     } else {
     ScrollableTabRow(selectedTabIndex=tab,edgePadding=0.dp) {

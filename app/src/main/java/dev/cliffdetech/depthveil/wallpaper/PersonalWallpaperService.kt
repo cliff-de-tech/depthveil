@@ -19,6 +19,7 @@ import dev.cliffdetech.depthveil.core.render.ImportedPreviewRenderer
 import java.time.ZonedDateTime
 import java.util.Locale
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collect
 
 /** Separate from the built-in physical compatibility experiment. */
 class PersonalWallpaperService:WallpaperService(){

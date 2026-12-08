@@ -97,6 +97,16 @@ class PrivateImages @Inject constructor(@ApplicationContext private val context:
         if (file.exists() && !file.delete()) throw IOException("Private source cleanup failed.")
     }
 
+    fun cleanup(referenced:Set<String>){
+        directory.listFiles()?.forEach{f->
+            val id=f.name.substringBeforeLast('.')
+            val valid=runCatching{UUID.fromString(id).toString()==id}.getOrDefault(false)
+            if(valid && (f.name=="$id.part" || (f.name=="$id.img" && id !in referenced))){
+                if(f.isFile && !f.delete())throw IOException("Unreferenced image cleanup failed")
+            }
+        }
+    }
+
     suspend fun storedBytes(): Long = withContext(Dispatchers.IO) {
         directory.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
     }

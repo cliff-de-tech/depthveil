@@ -101,6 +101,25 @@ class WallpaperSnapshots private constructor(context:Context) {
     suspend fun load(preview:Boolean):RenderSnapshot?=withContext(Dispatchers.IO){lock.withLock{
         state().forEngine(preview)?.let{read(it)}
     }}
+    suspend fun storedBytes():Long=withContext(Dispatchers.IO){lock.withLock{
+        root.walkTopDown().filter{it.isFile}.sumOf{it.length()}
+    }}
+    suspend fun cleanup()=withContext(Dispatchers.IO+NonCancellable){lock.withLock{
+        // Fail closed on damaged pointers; never assume missing means unreferenced
+        // if snapshot directories exist without a readable pointer.
+        val current=state()
+        val protected=setOfNotNull(current.active,current.candidate)
+        if(protected.isEmpty() && !pointers.baseFile.exists()){
+            return@withLock
+        }
+        root.listFiles()?.forEach{f->
+            val id=f.name.removeSuffix(".part")
+            val valid=runCatching{UUID.fromString(id).toString()==id}.getOrDefault(false)
+            if(valid && f.isDirectory && id !in protected && (f.name==id || f.name=="$id.part")){
+                check(f.deleteRecursively()){"Snapshot cleanup failed"}
+            }
+        }
+    }}
     private fun read(id:String):RenderSnapshot {
         val d=dir(id);val config=File(d,"scene.json")
         require(config.length() in 1..32768)

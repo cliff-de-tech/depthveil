@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Depthveil Internal</string>
+    <string name="wallpaper_name">Depthveil compatibility scene</string>
+    <string name="wallpaper_description">Internal sample for checking Android live wallpaper compatibility.</string>
+</resources>

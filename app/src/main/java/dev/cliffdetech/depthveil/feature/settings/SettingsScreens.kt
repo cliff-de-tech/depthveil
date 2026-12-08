@@ -42,8 +42,8 @@ fun SettingsScreen(theme: AppTheme, busy: Boolean, setTheme: (AppTheme) -> Unit,
         Text("Support", style = MaterialTheme.typography.titleMedium)
         StudioCard {
             TextButton(onClick = onboarding) { Text("Privacy & welcome guide") }
-            TextButton(onClick = compatibility) { Text("Internal wallpaper compatibility test") }
-            Text("Depthveil · 0.0.4-internal")
+            TextButton(onClick = compatibility) { Text("Wallpaper recovery & compatibility") }
+            Text("Depthveil · 0.0.5-internal")
         }
     }
 }

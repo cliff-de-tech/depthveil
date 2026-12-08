@@ -2,4 +2,6 @@
     <string name="app_name">Depthveil Internal</string>
     <string name="wallpaper_name">Depthveil compatibility scene</string>
     <string name="wallpaper_description">Internal sample for checking Android live wallpaper compatibility.</string>
+    <string name="personal_wallpaper_name">Depthveil personal wallpaper</string>
+    <string name="personal_wallpaper_description">Your locally customized image, clock and foreground.</string>
 </resources>

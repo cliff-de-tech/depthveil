@@ -31,6 +31,7 @@ import dev.cliffdetech.depthveil.core.model.AppTheme
 import dev.cliffdetech.depthveil.feature.library.*
 import dev.cliffdetech.depthveil.feature.settings.*
 import dev.cliffdetech.depthveil.feature.editor.EditorScreen
+import dev.cliffdetech.depthveil.feature.editor.WallpaperApply
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -147,7 +148,14 @@ private fun StudioApp(vm: StudioViewModel, theme: AppTheme) {
                 LaunchedEffect(Unit) { vm.refreshStorage() }
                 StorageScreen(storageBytes, projects?.size, vm::refreshStorage)
             }
-            composable("compatibility") { CompatibilityScreen() }
+            composable("compatibility") {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StudioMargin)) {
+                    Text("Personal wallpaper recovery",style=MaterialTheme.typography.titleLarge)
+                    WallpaperApply(null)
+                    Text("The isolated compatibility experiment remains available below.")
+                    Box(Modifier.fillMaxWidth().height(650.dp)) { CompatibilityScreen() }
+                }
+            }
             composable("editor/{id}") { backStack ->
                 val project = projects?.firstOrNull { it.id == backStack.arguments?.getString("id") }
                 if (project == null) Text("Project unavailable or loading.") else EditorScreen(project, vm)
@@ -162,7 +170,7 @@ private fun StudioApp(vm: StudioViewModel, theme: AppTheme) {
                         ProjectPreview(project, vm, 1024, Modifier.fillMaxWidth().height(360.dp))
                         Text("${project.width} × ${project.height} · ${project.sizeBytes} bytes")
                         PrimaryAction("Edit wallpaper", { nav.navigate("editor/${project.id}") })
-                        Text("Source saved. Editor changes are temporary in this internal build; imported wallpapers cannot be applied yet.")
+                        Text("Source saved. Draft edits are temporary; an explicitly applied design is saved separately.")
                     }
                 }
             }

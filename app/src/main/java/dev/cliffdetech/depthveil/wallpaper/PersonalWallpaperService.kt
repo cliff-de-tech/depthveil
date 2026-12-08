@@ -28,7 +28,7 @@ class PersonalWallpaperService:WallpaperService(){
         private val store=WallpaperSnapshots.get(this@PersonalWallpaperService)
         private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
         private val handler=Handler(Looper.getMainLooper())
-        private var renderer=ImportedPreviewRenderer()
+        private var renderer=ImportedPreviewRenderer(this@PersonalWallpaperService.assets)
         private var snapshot:RenderSnapshot?=null
         private var loading:Job?=null
         private var observation:Job?=null
@@ -58,16 +58,16 @@ class PersonalWallpaperService:WallpaperService(){
         override fun onSurfaceDestroyed(holder:SurfaceHolder){ready=false;release();super.onSurfaceDestroyed(holder)}
         private fun release(){
             handler.removeCallbacks(tick);loading?.cancel();loading=null
-            snapshot=null;renderer=ImportedPreviewRenderer()
+            snapshot=null;renderer=ImportedPreviewRenderer(this@PersonalWallpaperService.assets)
         }
         private fun reload(){
             loading?.cancel()
             loading=scope.launch{
                 try{
                     val next=store.load(isPreview)
-                    if(shown && ready){snapshot=next;renderer=ImportedPreviewRenderer();draw()}
+                    if(shown && ready){snapshot=next;renderer=ImportedPreviewRenderer(this@PersonalWallpaperService.assets);draw()}
                 }catch(e:CancellationException){throw e}
-                catch(_:Exception){snapshot=null;renderer=ImportedPreviewRenderer();draw()}
+                catch(_:Exception){snapshot=null;renderer=ImportedPreviewRenderer(this@PersonalWallpaperService.assets);draw()}
             }
         }
         private fun draw(){

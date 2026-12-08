@@ -26,9 +26,9 @@ fun maskedBitmap(source: Bitmap, alpha: ByteArray, tint: Int? = null): Bitmap {
 }
 
 /** Shared editor and personal wallpaper compositor. */
-class ImportedPreviewRenderer {
+class ImportedPreviewRenderer(assets:android.content.res.AssetManager) {
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val glyphs=ClockGlyphRenderer()
+    private val glyphs=ClockGlyphRenderer(assets)
     fun draw(canvas:Canvas,width:Float,height:Float,source:Bitmap,foreground:Bitmap?,
         crop:CropConfig,clock:ClockText?,showForeground:Boolean=true,style:ClockStyle=ClockStyle()) {
         if(width<=0f || height<=0f)return

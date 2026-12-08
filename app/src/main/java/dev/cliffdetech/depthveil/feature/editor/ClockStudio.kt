@@ -24,7 +24,7 @@ import dev.cliffdetech.depthveil.feature.library.StudioViewModel
 import kotlin.math.roundToInt
 
 private val tabs=listOf("Layout","Type","Material","Color","Position","Date","Presets")
-private fun Enum<*>.label()=name.lowercase().replace('_',' ').replaceFirstChar { it.uppercase() }
+private fun Enum<*>.label()=if(this is ClockFont && asset!=null)displayName else name.lowercase().replace('_',' ').replaceFirstChar { it.uppercase() }
 private fun hex(c:Int)="#%06X".format(c and 0xffffff)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,9 +86,9 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
                 StudioSlider("Horizontal stretch",s.scaleX,.4f..1.15f,100,"%"){update(s.width(it))}
             }
             1 -> {
-                Choices("Typeface",ClockFont.entries,s.font){update(s.copy(font=it))}
-                Text("Android system font families; exact glyphs and weight support vary by device.",style=MaterialTheme.typography.bodySmall)
-                StudioSlider("Weight",s.weight.toFloat(),100f..900f,1,""){update(s.copy(weight=it.roundToInt()))}
+                Choices("Typeface",ClockFont.entries,s.font){update(s.copy(font=it,weight=s.weight.coerceAtMost(it.maxWeight)))}
+                Text(if(s.font.asset!=null)"Bundled variable font · 100–${s.font.maxWeight} weight" else "Android system family · available glyphs and weights depend on the device.",style=MaterialTheme.typography.bodySmall)
+                StudioSlider("Weight",s.weight.coerceAtMost(s.font.maxWeight).toFloat(),100f..s.font.maxWeight.toFloat(),1,""){update(s.copy(weight=it.roundToInt()))}
                 StudioSlider("Digit spacing",s.tracking,-.08f.. .2f,100,"%"){update(s.copy(tracking=it))}
                 if(s.layout==ClockLayout.STACKED) StudioSlider("Line spacing",s.lineSpacing,0f.. .5f,100,"%"){update(s.copy(lineSpacing=it))}
                 Choices("Time format",ClockFormat.entries,s.format){update(s.copy(format=it))}
@@ -176,8 +176,8 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
                 val d=s.date
                 ToggleRow("Show date",d.visible){update(s.copy(date=d.copy(visible=it)))}
                 Choices("Date format",DateFormatStyle.entries,d.format){update(s.copy(date=d.copy(format=it)))}
-                Choices("Date typeface",ClockFont.entries,d.font){update(s.copy(date=d.copy(font=it)))}
-                StudioSlider("Date weight",d.weight.toFloat(),100f..900f,1,""){update(s.copy(date=d.copy(weight=it.roundToInt())))}
+                Choices("Date typeface",ClockFont.entries,d.font){update(s.copy(date=d.copy(font=it,weight=d.weight.coerceAtMost(it.maxWeight))))}
+                StudioSlider("Date weight",d.weight.coerceAtMost(d.font.maxWeight).toFloat(),100f..d.font.maxWeight.toFloat(),1,""){update(s.copy(date=d.copy(weight=it.roundToInt())))}
                 StudioSlider("Date size",d.size,.025f.. .09f,1000,"‰"){update(s.copy(date=d.copy(size=it)))}
                 HexControl("Date color",d.color){update(s.copy(date=d.copy(color=it)))}
                 StudioSlider("Date opacity",d.opacity,0f..1f,100,"%"){update(s.copy(date=d.copy(opacity=it)))}

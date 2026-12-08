@@ -5,7 +5,7 @@ import dev.cliffdetech.depthveil.core.model.*
 import kotlin.math.*
 
 /** Source-aligned Canvas glyph renderer; no frame loop or proprietary effects. */
-class ClockGlyphRenderer {
+class ClockGlyphRenderer(private val assets:android.content.res.AssetManager) {
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val path=Path()
     private val line=Path()
@@ -23,7 +23,11 @@ class ClockGlyphRenderer {
     private val fonts=mutableMapOf<Pair<ClockFont,Int>,Typeface>()
     private fun font(f:ClockFont,w:Int):Typeface {
         if(fonts.size>96)fonts.clear()
-        return fonts.getOrPut(f to w){Typeface.create(Typeface.create(f.family,Typeface.NORMAL),w,false)}
+        return fonts.getOrPut(f to w){
+            val weight=w.coerceIn(100,f.maxWeight)
+            if(f.asset==null)Typeface.create(Typeface.create(f.family,Typeface.NORMAL),weight,false)
+            else checkNotNull(Typeface.Builder(assets,f.asset).setFontVariationSettings("'wght' $weight").setWeight(weight).build())
+        }
     }
     private fun reset(){paint.reset();paint.isAntiAlias=true;paint.isFilterBitmap=true}
     private fun centered(text:String,y:Float,tracking:Float) {

@@ -3,9 +3,12 @@ package dev.cliffdetech.depthveil.core.model
 import kotlin.math.abs
 
 enum class ClockLayout { CLASSIC, STRETCHED, COMPACT, STACKED, WIDE, MINIMAL }
-enum class ClockFont(val family:String) {
+enum class ClockFont(val family:String,val asset:String?=null,val maxWeight:Int=900,val displayName:String=family) {
     SANS("sans-serif"), SERIF("serif"), ROUNDED("sans-serif-rounded"),
-    CONDENSED("sans-serif-condensed"), MONO("monospace"), LIGHT("sans-serif-light")
+    CONDENSED("sans-serif-condensed"), MONO("monospace"), LIGHT("sans-serif-light"),
+    OUTFIT("sans-serif","fonts/outfit.ttf",900,"Outfit"),
+    INTER("sans-serif","fonts/inter.ttf",900,"Inter"),
+    JETBRAINS_MONO("monospace","fonts/jetbrains_mono.ttf",800,"JetBrains Mono")
 }
 enum class ClockFinish { SOLID, GRADIENT, GLASS, FROSTED }
 enum class ClockFormat { SYSTEM, HOURS_12, HOURS_24 }

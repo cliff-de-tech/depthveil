@@ -183,7 +183,7 @@ internal fun LayerPreview(editor:EditorSession,clock:Boolean,foreground:Boolean,
     onPan:((Float,Float)->Unit)?=null, guides:Boolean=false, oem:Boolean=false,
     onPanStart:(()->Unit)?=null,onPanEnd:(()->Unit)?=null,onZoom:((Float)->Unit)?=null) {
     val context=LocalContext.current
-    val renderer=remember { ImportedPreviewRenderer() }
+    val renderer=remember { ImportedPreviewRenderer(context.assets) }
     val mask=editor.mask
     val layer by produceState<Bitmap?>(null,mask,clock,foreground) {
         value=null

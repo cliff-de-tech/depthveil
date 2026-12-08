@@ -50,7 +50,7 @@ fun SettingsScreen(theme: AppTheme, busy: Boolean, setTheme: (AppTheme) -> Unit,
             Text("Privacy",style=MaterialTheme.typography.titleMedium)
             Text("No Depthveil account, backend, ads or analytics. Selected images, masks, presets and drafts remain in app-private storage. Google Play services may need connectivity to install the subject model. Deleting a project does not delete the original gallery photo or a separately committed wallpaper.")
             Text("Libraries and licensing",style=MaterialTheme.typography.titleMedium)
-            Text("Built with AndroidX, Kotlin, Hilt and Google ML Kit. Android system typefaces are used in this internal build. Full third-party notices and licensed bundled fonts are release gates.")
+            Text("Built with AndroidX, Kotlin, Hilt and Google ML Kit. Outfit, Inter and JetBrains Mono are bundled under the SIL Open Font License 1.1. System families are also available. Full dependency notices remain a release gate.")
         }
     }
 }

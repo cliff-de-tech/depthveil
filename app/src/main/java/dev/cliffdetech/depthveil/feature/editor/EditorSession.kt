@@ -17,11 +17,22 @@ class EditorSession(val source: Bitmap) {
     var clockHistoryVersion by mutableIntStateOf(0); private set
     val canUndoClock get()=clockHistoryVersion.let { clockUndo.isNotEmpty() }
     val canRedoClock get()=clockHistoryVersion.let { clockRedo.isNotEmpty() }
+    private var gestureStart:ClockStyle?=null
+    fun beginClockGesture(){if(gestureStart==null)gestureStart=clock}
+    fun endClockGesture(){
+        val previous=gestureStart ?: return
+        gestureStart=null
+        if(previous!=clock)recordClock(previous)
+    }
+    private fun recordClock(previous:ClockStyle){
+        clockUndo.addLast(previous)
+        while(clockUndo.size>32)clockUndo.removeFirst()
+        clockRedo.clear();clockHistoryVersion++
+    }
     fun updateClock(next:ClockStyle) {
         if(next==clock)return
-        clockUndo.addLast(clock)
-        while(clockUndo.size>32)clockUndo.removeFirst()
-        clockRedo.clear();clock=next;clockHistoryVersion++
+        if(gestureStart==null)recordClock(clock)
+        clock=next
     }
     fun undoClock() {
         val previous=clockUndo.removeLastOrNull() ?: return

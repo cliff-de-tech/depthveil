@@ -91,6 +91,10 @@ private fun EditorTools(editor: EditorSession, engine: MlKitSubjectEngine) {
             finally { busy=false }
         }
     }
+    if(tab==3) {
+        ClockStudio(editor,onBackToMask={tab=2})
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StudioMargin),
         verticalArrangement=Arrangement.spacedBy(16.dp)) {
         Text("Internal editor · changes are temporary",color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -147,7 +151,6 @@ private fun EditorTools(editor: EditorSession, engine: MlKitSubjectEngine) {
                 MaskTools(editor)
                 PrimaryAction("Open Clock Studio",{tab=3})
             }
-            3 -> ClockStudio(editor)
         }
         message?.let{Text(it,color=MaterialTheme.colorScheme.error)}
     }
@@ -155,7 +158,8 @@ private fun EditorTools(editor: EditorSession, engine: MlKitSubjectEngine) {
 
 @Composable
 internal fun LayerPreview(editor:EditorSession,clock:Boolean,foreground:Boolean,modifier:Modifier,
-    onPan:((Float,Float)->Unit)?=null, guides:Boolean=false, oem:Boolean=false) {
+    onPan:((Float,Float)->Unit)?=null, guides:Boolean=false, oem:Boolean=false,
+    onPanStart:(()->Unit)?=null,onPanEnd:(()->Unit)?=null) {
     val context=LocalContext.current
     val renderer=remember { ImportedPreviewRenderer() }
     val mask=editor.mask
@@ -171,8 +175,10 @@ internal fun LayerPreview(editor:EditorSession,clock:Boolean,foreground:Boolean,
     }
     Box(modifier,contentAlignment=Alignment.Center) {
         val currentPan by rememberUpdatedState(onPan)
+        val currentStart by rememberUpdatedState(onPanStart)
+        val currentEnd by rememberUpdatedState(onPanEnd)
         val panModifier=if(onPan==null) Modifier else Modifier.pointerInput(Unit) {
-            detectDragGestures { change,amount ->
+            detectDragGestures(onDragStart={currentStart?.invoke()},onDragEnd={currentEnd?.invoke()},onDragCancel={currentEnd?.invoke()}) { change,amount ->
                 change.consume()
                 currentPan?.invoke(amount.x/size.width,amount.y/size.height)
             }

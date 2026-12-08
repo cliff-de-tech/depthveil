@@ -25,31 +25,44 @@ private val tabs=listOf("Layout","Type","Material","Color","Position","Date","Pr
 private fun Enum<*>.label()=name.lowercase().replace('_',' ').replaceFirstChar { it.uppercase() }
 private fun hex(c:Int)="#%06X".format(c and 0xffffff)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ClockStudio(editor:EditorSession) {
+internal fun ClockStudio(editor:EditorSession,onBackToMask:()->Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var preview by remember { mutableStateOf(false) }
     var oem by remember { mutableStateOf(false) }
     val s=editor.clock
     val update=editor::updateClock
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=16.dp)) {
+    val previewHeight=maxHeight * (if(preview) .68f else .43f)
+    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
         Text(if(preview)"Full preview" else "Clock Studio",style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
         TextButton(onClick={preview=!preview},modifier=Modifier.heightIn(min=48.dp)) { Text(if(preview)"Edit" else "Preview") }
     }
-    LayerPreview(editor,true,true,Modifier.fillMaxWidth().height(if(preview)480.dp else 328.dp),
-        onPan=if(!preview && tab==4) { dx,dy -> editor.updateClock(editor.clock.moved(editor.clock.x+dx,editor.clock.y+dy)) } else null,
-        guides=!preview && tab==4 && s.guides,oem=preview && oem)
+    LayerPreview(editor,true,true,Modifier.fillMaxWidth().height(previewHeight),
+        onPan=if(!preview && tab==4) { dx,dy ->
+            val c=editor.clock
+            editor.updateClock(c.copy(x=(c.x+dx).coerceIn(0f,1f),y=(c.y+dy).coerceIn(0f,1f)))
+        } else null,
+        guides=!preview && tab==4 && s.guides,oem=preview && oem,
+        onPanStart=editor::beginClockGesture,onPanEnd={
+            editor.updateClock(editor.clock.moved(editor.clock.x,editor.clock.y));editor.endClockGesture()
+        })
     if(preview) {
-        ToggleRow("Simulate OEM clock",oem){oem=it}
-        Text("Illustrative native clock placement. Android controls the real lock screen; applying imported wallpapers is not yet available.")
-        return
-    }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            ToggleRow("Simulate OEM clock",oem){oem=it}
+            Text("Illustrative native clock placement. Android controls the real lock screen; applying imported wallpapers is not yet available.")
+        }
+    } else {
     ScrollableTabRow(selectedTabIndex=tab,edgePadding=0.dp) {
         tabs.forEachIndexed { index,title ->
             Tab(selected=tab==index,onClick={tab=index},text={Text(title)},modifier=Modifier.heightIn(min=48.dp))
         }
     }
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick=onBackToMask){Text("Mask")}
         OutlinedButton(onClick=editor::undoClock,enabled=editor.canUndoClock){Text("Undo")}
         OutlinedButton(onClick=editor::redoClock,enabled=editor.canRedoClock){Text("Redo")}
     }
@@ -141,6 +154,10 @@ internal fun ClockStudio(editor:EditorSession) {
         }
     }
     Text("Internal editing session · settings are not saved to disk yet.",style=MaterialTheme.typography.bodySmall)
+    }
+    }
+    }
+    }
 }
 
 @Composable

@@ -44,7 +44,13 @@ fun SettingsScreen(theme: AppTheme, busy: Boolean, setTheme: (AppTheme) -> Unit,
         StudioCard {
             TextButton(onClick = onboarding) { Text("Privacy & welcome guide") }
             TextButton(onClick = compatibility) { Text("Wallpaper recovery & compatibility") }
-            Text("Depthveil · 0.0.6-internal")
+            Text("Depthveil · 0.0.7-internal")
+            Text("Compatibility",style=MaterialTheme.typography.titleMedium)
+            Text("Android controls its native clock, notifications and authentication. Depthveil draws only the wallpaper clock. If clocks overlap, use Clock Studio to hide or reposition the app clock, or disable depth. Check your device’s supported lock-screen settings; there is no universal native-clock suppression.")
+            Text("Privacy",style=MaterialTheme.typography.titleMedium)
+            Text("No Depthveil account, backend, ads or analytics. Selected images, masks, presets and drafts remain in app-private storage. Google Play services may need connectivity to install the subject model. Deleting a project does not delete the original gallery photo or a separately committed wallpaper.")
+            Text("Libraries and licensing",style=MaterialTheme.typography.titleMedium)
+            Text("Built with AndroidX, Kotlin, Hilt and Google ML Kit. Android system typefaces are used in this internal build. Full third-party notices and licensed bundled fonts are release gates.")
         }
     }
 }

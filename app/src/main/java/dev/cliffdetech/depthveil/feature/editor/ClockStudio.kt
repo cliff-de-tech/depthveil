@@ -50,7 +50,10 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
         guides=!preview && tab==4 && s.guides,oem=preview && oem,
         onPanStart=editor::beginClockGesture,onPanEnd={
             editor.updateClock(editor.clock.moved(editor.clock.x,editor.clock.y));editor.endClockGesture()
-        })
+        },onZoom=if(!preview && tab==0) { factor ->
+            val c=editor.clock
+            if(factor.isFinite())editor.updateClock(c.copy(size=(c.size*factor).coerceIn(.08f,.38f)))
+        }else null)
     if(preview) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             ToggleRow("Simulate OEM clock",oem){oem=it}
@@ -73,6 +76,8 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
         when(tab) {
             0 -> {
                 Choices("Layout",ClockLayout.entries,s.layout){update(s.withLayout(it))}
+                Text("Pinch preview to resize. Use sliders for precise independent dimensions.",style=MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick={update(s.withLayout(s.layout))}){Text("Reset layout size")}
                 ToggleRow("Show clock",s.visible){update(s.copy(visible=it))}
                 ToggleRow("Lock proportions",s.proportional){update(s.copy(proportional=it))}
                 StudioSlider("Size",s.size,.08f.. .38f,100,"%"){update(s.copy(size=it))}
@@ -121,6 +126,23 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
                         }
                     }
                 }
+                val ink=remember(editor.source,editor.crop,s.x,s.y,s.size,s.scaleX,s.scaleY,s.layout){
+                    val image=editor.source
+                    val aspect=9f/19.5f
+                    val region=clockRegion(s,aspect)
+                    val window=cropWindow(image.width,image.height,aspect,editor.crop)
+                    val samples=buildList{
+                        for(i in 0..4)for(j in 0..4){
+                            val x=region.left+(region.right-region.left)*(j+.5f)/5
+                            val y=region.top+(region.bottom-region.top)*(i+.5f)/5
+                            add(image.getPixel((window.left+x*window.width).toInt().coerceIn(0,image.width-1),
+                                (window.top+y*window.height).toInt().coerceIn(0,image.height-1)))
+                        }
+                    }
+                    recommendedInk(samples)
+                }
+                OutlinedButton(onClick={update(s.copy(color=ink))}){Text("Use suggested contrast color")}
+                Text("Suggestion samples the clock area; check transparency and depth visually.",style=MaterialTheme.typography.bodySmall)
                 HexControl("Tint / gradient start",s.color){update(s.copy(color=it))}
                 if(s.finish==ClockFinish.GRADIENT) {
                     HexControl("Gradient end",s.gradientEnd){update(s.copy(gradientEnd=it))}
@@ -136,8 +158,18 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
                 ToggleRow("Fit inside safe canvas",s.fit){update(s.copy(fit=it))}
                 ToggleRow("Foreground depth",s.depth){update(s.copy(depth=it))}
                 ToggleRow("Clock behind subject",s.behind){update(s.copy(behind=it))}
-                if(s.depth && s.behind && editor.mask.any { (it.toInt() and 255)>128 })
-                    Text("Check clock readability. If the subject hides too much, move the clock or bring it forward.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(s.visible && s.depth && s.behind){
+                    val estimate=remember(editor.mask,editor.crop,s){
+                        estimateOcclusion(editor.mask,editor.source.width,editor.source.height,editor.crop,9f/19.5f,clockRegion(s,9f/19.5f))
+                    }
+                    Text("Estimated covered clock region · ${(estimate*100).roundToInt()}%")
+                    if(estimate>.35f)Text("Foreground may hide too much of your clock.",color=MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick={
+                        val next=suggestPlacement(editor.mask,editor.source.width,editor.source.height,editor.crop,9f/19.5f,s)
+                        update(s.copy(x=next.x,y=next.y))
+                    }){Text("Suggest clearer position")}
+                    Text("Placement is optional and undoable; it does not detect actual system notifications.",style=MaterialTheme.typography.bodySmall)
+                }
             }
             5 -> {
                 val d=s.date
@@ -178,7 +210,7 @@ private fun <T:Enum<T>> Choices(title:String,options:List<T>,current:T,choose:(T
 @Composable
 private fun ToggleRow(label:String,value:Boolean,change:(Boolean)->Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
-        Text(label,Modifier.weight(1f));Switch(value,change)
+        Text(label,Modifier.weight(1f));Switch(value,change,modifier=Modifier.semantics{contentDescription=label})
     }
 }
 @Composable

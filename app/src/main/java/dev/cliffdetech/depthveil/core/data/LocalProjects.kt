@@ -17,7 +17,8 @@ import kotlinx.coroutines.withContext
 @Singleton
 class LocalProjects @Inject constructor(
     private val db: DepthveilDatabase,
-    private val images: PrivateImages
+    private val images: PrivateImages,
+    private val drafts: DraftFiles
 ) : ProjectRepository {
     private val dao = db.projects()
     private val writes = Mutex()
@@ -42,6 +43,33 @@ class LocalProjects @Inject constructor(
         }
     }
 
+    suspend fun loadDraft(id:String,assetId:String):SavedDraft?=writes.withLock{
+        withContext(Dispatchers.IO){
+            val project=checkNotNull(dao.project(id))
+            check(dao.revision(project.currentRevisionId)?.sourceAssetId==assetId)
+            drafts.load(id)?.also{check(it.assetId==assetId)}
+        }
+    }
+    suspend fun saveDraft(id:String,draft:SavedDraft)=writes.withLock{
+        withContext(Dispatchers.IO+NonCancellable){
+            val project=checkNotNull(dao.project(id))
+            check(dao.revision(project.currentRevisionId)?.sourceAssetId==draft.assetId)
+            drafts.save(id,draft)
+        }
+    }
+    suspend fun loadPresets():List<ClockPreset> = writes.withLock{withContext(Dispatchers.IO){drafts.loadPresets()}}
+    suspend fun savePresets(rows:List<ClockPreset>)=writes.withLock{withContext(Dispatchers.IO+NonCancellable){drafts.savePresets(rows)}}
+    suspend fun storage(snapshotBytes:Long):StorageBreakdown=writes.withLock{
+        withContext(Dispatchers.IO){StorageBreakdown(images.storedBytes(),drafts.draftBytes(),drafts.presetBytes(),snapshotBytes)}
+    }
+    suspend fun cleanup()=writes.withLock{
+        withContext(Dispatchers.IO+NonCancellable){
+            for(asset in dao.orphanAssets()){dao.deleteAsset(asset.id);images.delete(asset.id)}
+            drafts.cleanup(dao.projectIds().toSet())
+            images.cleanup(dao.assetIds().toSet())
+        }
+    }
+
     private suspend fun insertProject(name: String, assetId: String): String {
         val id = UUID.randomUUID().toString()
         val revisionId = UUID.randomUUID().toString()
@@ -59,15 +87,17 @@ class LocalProjects @Inject constructor(
         db.withTransaction {
             val project = checkNotNull(dao.project(id))
             val revision = checkNotNull(dao.revision(project.currentRevisionId))
-            insertProject(project.name.take(73) + " (copy)", revision.sourceAssetId)
+            val copyId=insertProject(project.name.take(73) + " (copy)", revision.sourceAssetId)
+            withContext(Dispatchers.IO){drafts.load(id)?.let{drafts.save(copyId,it)}}
+            copyId
         }
     }
 
     override suspend fun delete(id: String) = writes.withLock {
-        // Only draft projects exist in this milestone. Applied snapshots will add
-        // reference protection before imported wallpapers can be applied.
+        // Applied snapshots are self-contained and are never deleted here.
         withContext(Dispatchers.IO + NonCancellable) {
             db.withTransaction { check(dao.deleteProject(id) == 1) }
+            drafts.delete(id)
             for (asset in dao.orphanAssets()) {
                 // Commit metadata removal first; a crash leaves only an unreferenced file.
                 dao.deleteAsset(asset.id)

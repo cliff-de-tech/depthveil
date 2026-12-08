@@ -47,6 +47,8 @@ data class ProjectRecord(
 interface ProjectDao {
     @Query("SELECT p.id, p.name, a.id AS assetId, a.width, a.height, a.sizeBytes, p.updatedAt FROM projects p JOIN revisions r ON r.id = p.currentRevisionId AND r.projectId = p.id JOIN assets a ON a.id = r.sourceAssetId ORDER BY p.updatedAt DESC, p.id")
     fun observe(): Flow<List<ProjectRecord>>
+    @Query("SELECT id FROM projects") suspend fun projectIds(): List<String>
+    @Query("SELECT id FROM assets") suspend fun assetIds(): List<String>
     @Query("SELECT * FROM projects WHERE id = :id") suspend fun project(id: String): ProjectEntity?
     @Query("SELECT * FROM revisions WHERE id = :id") suspend fun revision(id: String): RevisionEntity?
     @Query("SELECT * FROM assets WHERE id = :id") suspend fun asset(id: String): AssetEntity?

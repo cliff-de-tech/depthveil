@@ -7,11 +7,20 @@ import dev.cliffdetech.depthveil.core.render.maskedBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Ephemeral draft; persisted revision/snapshot support is a separate gate. */
+/** Mutable editing state; saved copies remain independent of applied snapshots. */
 class EditorSession(val source: Bitmap) {
     var crop by mutableStateOf(CropConfig())
     var clock by mutableStateOf(ClockStyle()); private set
     var presets by mutableStateOf(emptyList<ClockPreset>())
+    var presetsAvailable by mutableStateOf(true)
+    var presetSaving by mutableStateOf(false)
+    var presetError by mutableStateOf<String?>(null)
+    var saveStatus by mutableStateOf("Saved locally")
+    fun snapshot(assetId:String)=SavedDraft(assetId,source.width,source.height,crop,clock,mask)
+    fun restore(draft:SavedDraft){
+        require(draft.width==source.width && draft.height==source.height)
+        crop=draft.crop;clock=draft.clock;mask=draft.mask.copyOf()
+    }
     private val clockUndo=ArrayDeque<ClockStyle>()
     private val clockRedo=ArrayDeque<ClockStyle>()
     var clockHistoryVersion by mutableIntStateOf(0); private set

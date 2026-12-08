@@ -12,8 +12,8 @@ android {
         applicationId = "dev.cliffdetech.depthveil"
         minSdk = 31
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.0.5-internal"
+        versionCode = 6
+        versionName = "0.0.6-internal"
     }
     buildTypes {
         debug { applicationIdSuffix = ".internal" }
@@ -50,4 +50,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.icons)
     testImplementation(libs.junit)
+    // Real JSON implementation for JVM pointer-codec tests (Android provides org.json at runtime).
+    testImplementation("org.json:json:20240303")
 }

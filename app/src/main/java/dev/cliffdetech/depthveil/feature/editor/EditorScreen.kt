@@ -15,6 +15,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.collectLatest
+import dev.cliffdetech.depthveil.core.model.SavedDraft
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -52,24 +57,37 @@ fun EditorScreen(project: Project, vm: StudioViewModel) {
     val context = LocalContext.current
     val engine = remember { MlKitSubjectEngine(context.applicationContext) }
     var loadFailed by remember(project.id) { mutableStateOf(false) }
-    val session by produceState<EditorSession?>(null, project.id) {
-        try { value=EditorSession(vm.preview(project.assetId,1024)) }
+    var attempt by remember(project.id){mutableIntStateOf(0)}
+    val session by produceState<EditorSession?>(null, project.id, attempt) {
+        value=null;loadFailed=false
+        try {
+            val loaded=EditorSession(vm.preview(project.assetId,1024))
+            vm.loadDraft(project.id,project.assetId)?.let{loaded.restore(it)}
+            try{loaded.presets=vm.loadPresets()}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){loaded.presetsAvailable=false}
+            value=loaded
+        }
         catch(e: CancellationException) { throw e }
         catch(_: Exception) { loadFailed=true }
     }
     val editor=session
     if(editor == null) {
         Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
-            if(loadFailed) Text("Source image unavailable. Return to the library to reimport.")
+            if(loadFailed) Column(horizontalAlignment=Alignment.CenterHorizontally){
+                Text("Source or saved draft could not be read. Existing data has not been overwritten.")
+                TextButton(onClick={attempt++}){Text("Retry")}
+            }
             else CircularProgressIndicator()
         }
         return
     }
-    EditorTools(editor,engine)
+    val saveNow=DraftAutosave(project,editor,vm)
+    EditorTools(editor,engine,vm,saveNow)
 }
 
 @Composable
-private fun EditorTools(editor: EditorSession, engine: MlKitSubjectEngine) {
+private fun EditorTools(editor: EditorSession, engine: MlKitSubjectEngine, vm:StudioViewModel,saveNow:()->Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var ready by remember { mutableStateOf<Boolean?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -92,12 +110,15 @@ private fun EditorTools(editor: EditorSession, engine: MlKitSubjectEngine) {
         }
     }
     if(tab==3) {
-        ClockStudio(editor,onBackToMask={tab=2})
+        ClockStudio(editor,vm,onBackToMask={tab=2},saveNow=saveNow)
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StudioMargin),
         verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        Text("Internal editor · changes are temporary",color=MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Text(editor.saveStatus,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick=saveNow){Text("Save now")}
+        }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             listOf("Crop","Subject","Mask","Clock Studio").forEachIndexed { index,label ->
                 FilterChip(selected=tab==index,onClick={tab=index},enabled=!busy,label={Text(label)},

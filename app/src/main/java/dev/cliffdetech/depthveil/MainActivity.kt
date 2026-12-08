@@ -146,7 +146,7 @@ private fun StudioApp(vm: StudioViewModel, theme: AppTheme) {
             }
             composable("storage") {
                 LaunchedEffect(Unit) { vm.refreshStorage() }
-                StorageScreen(storageBytes, projects?.size, vm::refreshStorage)
+                StorageScreen(storageBytes, projects?.size, vm::refreshStorage,operation.busy,vm::cleanupStorage)
             }
             composable("compatibility") {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StudioMargin)) {
@@ -170,7 +170,7 @@ private fun StudioApp(vm: StudioViewModel, theme: AppTheme) {
                         ProjectPreview(project, vm, 1024, Modifier.fillMaxWidth().height(360.dp))
                         Text("${project.width} × ${project.height} · ${project.sizeBytes} bytes")
                         PrimaryAction("Edit wallpaper", { nav.navigate("editor/${project.id}") })
-                        Text("Source saved. Draft edits are temporary; an explicitly applied design is saved separately.")
+                        Text("Source saved. Editor changes autosave locally; an applied design remains separate.")
                     }
                 }
             }

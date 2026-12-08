@@ -20,6 +20,9 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class Operation(val busy: Boolean = false, val message: String? = null, val openedProject: String? = null)
 
@@ -39,8 +42,16 @@ class StudioViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val snapshots=WallpaperSnapshots.get(application)
     val storedBytes = MutableStateFlow<StorageBreakdown?>(null)
-    suspend fun loadDraft(id:String,assetId:String)=repository.loadDraft(id,assetId)
-    suspend fun saveDraft(id:String,draft:SavedDraft)=repository.saveDraft(id,draft)
+    private val draftQueue=Mutex()
+    suspend fun loadDraft(id:String,assetId:String)=draftQueue.withLock{repository.loadDraft(id,assetId)}
+    fun enqueueDraft(id:String,draft:SavedDraft,finished:(Boolean)->Unit){
+        // Activity ViewModel survives editor navigation; enqueue synchronously in call order.
+        viewModelScope.launch(start=CoroutineStart.UNDISPATCHED){
+            try{draftQueue.withLock{repository.saveDraft(id,draft)};finished(true)}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){finished(false)}
+        }
+    }
     suspend fun loadPresets()=repository.loadPresets()
     suspend fun savePresets(rows:List<ClockPreset>)=repository.savePresets(rows)
     fun cleanupStorage()=perform { repository.cleanup(); snapshots.cleanup(); refreshStorage(); null }

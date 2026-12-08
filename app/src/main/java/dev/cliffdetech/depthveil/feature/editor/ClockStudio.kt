@@ -20,6 +20,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import dev.cliffdetech.depthveil.core.model.*
 import java.util.UUID
+import dev.cliffdetech.depthveil.feature.library.StudioViewModel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlin.math.roundToInt
 
 private val tabs=listOf("Layout","Type","Material","Color","Position","Date","Presets")
@@ -28,7 +31,7 @@ private fun hex(c:Int)="#%06X".format(c and 0xffffff)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ClockStudio(editor:EditorSession,onBackToMask:()->Unit) {
+internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()->Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var preview by remember { mutableStateOf(false) }
     var oem by remember { mutableStateOf(false) }
@@ -152,10 +155,10 @@ internal fun ClockStudio(editor:EditorSession,onBackToMask:()->Unit) {
                 Choices("Date alignment",TextAlignment.entries,d.alignment){update(s.copy(date=d.copy(alignment=it)))}
                 ToggleRow("Date behind subject",d.behind){update(s.copy(date=d.copy(behind=it)))}
             }
-            6 -> Presets(editor)
+            6 -> Presets(editor,vm)
         }
     }
-    Text("Internal editing session · settings are not saved to disk yet.",style=MaterialTheme.typography.bodySmall)
+    Text(editor.saveStatus,style=MaterialTheme.typography.bodySmall)
     }
     }
     }
@@ -193,23 +196,42 @@ private fun HexControl(label:String,value:Int,change:(Int)->Unit) {
     }
 }
 @Composable
-private fun Presets(editor:EditorSession) {
+private fun Presets(editor:EditorSession,vm:StudioViewModel) {
     var name by remember { mutableStateOf("") }
     var renameId by remember { mutableStateOf<String?>(null) }
-    Text("Session presets",style=MaterialTheme.typography.titleMedium)
+    val scope=rememberCoroutineScope()
+    var saving by remember{mutableStateOf(false)}
+    var error by remember{mutableStateOf<String?>(null)}
+    fun persist(rows:List<ClockPreset>){
+        if(saving || !editor.presetsAvailable)return
+        saving=true;error=null
+        scope.launch{
+            try{vm.savePresets(rows);editor.presets=rows;name="";renameId=null}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){error="Preset save failed. Existing presets retained."}
+            finally{saving=false}
+        }
+    }
+    Text("Reusable presets",style=MaterialTheme.typography.titleMedium)
+    if(!editor.presetsAvailable){
+        Text("Preset storage could not be read. Existing data is protected; reopen the editor to retry.")
+        return
+    }
+    error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
+    if(saving)LinearProgressIndicator(Modifier.fillMaxWidth())
     OutlinedTextField(name,{name=it},label={Text(if(renameId==null)"Preset name" else "Rename preset")},singleLine=true)
-    Button(enabled=name.trim().length in 1..60,onClick={
+    Button(enabled=!saving && name.trim().length in 1..60 && name.none{it.isISOControl()} && (renameId!=null || editor.presets.size<100),onClick={
         val id=renameId
-        editor.presets=if(id==null) editor.presets+ClockPreset(UUID.randomUUID().toString(),name.trim(),editor.clock)
+        val rows=if(id==null) editor.presets+ClockPreset(UUID.randomUUID().toString(),name.trim(),editor.clock)
         else editor.presets.map { if(it.id==id)it.copy(name=name.trim()) else it }
-        name="";renameId=null
+        persist(rows)
     }){Text(if(renameId==null)"Save current style" else "Rename")}
     editor.presets.forEach { preset ->
         Text(preset.name,style=MaterialTheme.typography.titleSmall)
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             TextButton(onClick={editor.updateClock(preset.style)}){Text("Use")}
             TextButton(onClick={renameId=preset.id;name=preset.name}){Text("Rename")}
-            TextButton(onClick={editor.presets=editor.presets.filterNot{it.id==preset.id}}){Text("Delete")}
+            TextButton(enabled=!saving,onClick={persist(editor.presets.filterNot{it.id==preset.id})}){Text("Delete")}
         }
     }
     OutlinedButton(onClick={editor.updateClock(ClockStyle())}){Text("Reset clock and date")}

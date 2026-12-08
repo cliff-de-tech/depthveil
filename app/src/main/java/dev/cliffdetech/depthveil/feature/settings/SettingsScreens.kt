@@ -5,7 +5,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import dev.cliffdetech.depthveil.core.model.StorageBreakdown
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -43,21 +44,35 @@ fun SettingsScreen(theme: AppTheme, busy: Boolean, setTheme: (AppTheme) -> Unit,
         StudioCard {
             TextButton(onClick = onboarding) { Text("Privacy & welcome guide") }
             TextButton(onClick = compatibility) { Text("Wallpaper recovery & compatibility") }
-            Text("Depthveil · 0.0.5-internal")
+            Text("Depthveil · 0.0.6-internal")
         }
     }
 }
 
 @Composable
-fun StorageScreen(bytes: Long?, count: Int?, refresh: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(StudioMargin), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        StudioCard {
-            Text("Private image files", style = MaterialTheme.typography.titleMedium)
-            Text(bytes?.let { NumberFormat.getIntegerInstance().format(it) + " bytes" } ?: "Measuring…",
-                style = MaterialTheme.typography.headlineSmall)
-            Text(count?.let { "$it saved projects" } ?: "Project count unavailable")
-            Text("Shared source images are counted once. This excludes the database, app binaries and system-managed files.")
+fun StorageScreen(bytes:StorageBreakdown?,count:Int?,refresh:()->Unit,busy:Boolean,cleanup:()->Unit){
+    var confirm by remember{mutableStateOf(false)}
+    fun format(n:Long)=NumberFormat.getIntegerInstance().format(n)+" bytes"
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StudioMargin),
+        verticalArrangement=Arrangement.spacedBy(16.dp)){
+        StudioCard{
+            Text("Private creative assets",style=MaterialTheme.typography.titleMedium)
+            Text(bytes?.let{format(it.sources+it.drafts+it.presets+it.wallpapers)} ?: "Measuring…",style=MaterialTheme.typography.headlineSmall)
+            Text(count?.let{"$it saved projects"} ?: "Project count unavailable")
+            bytes?.let{
+                Text("Source images · "+format(it.sources))
+                Text("Editor drafts · "+format(it.drafts))
+                Text("Clock presets · "+format(it.presets))
+                Text("Wallpaper snapshots · "+format(it.wallpapers))
+            }
+            Text("Excludes database, app binaries and system-managed files. Shared source images are counted once.")
         }
-        PrimaryAction("Refresh", refresh)
+        PrimaryAction("Refresh",refresh,!busy)
+        OutlinedButton(enabled=!busy,onClick={confirm=true}){Text("Clean unreferenced files")}
+        Text("Saved projects, presets and active or staged wallpaper snapshots are protected.")
     }
+    if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Clean unused files?")},
+        text={Text("Remove only recognized unreferenced project files and abandoned snapshot directories. Your gallery and saved designs are not removed.")},
+        confirmButton={TextButton(onClick={confirm=false;cleanup()}){Text("Clean")}},
+        dismissButton={TextButton(onClick={confirm=false}){Text("Cancel")}})
 }

@@ -50,4 +50,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.icons)
     testImplementation(libs.junit)
+    // Real JSON implementation for JVM pointer-codec tests (Android provides org.json at runtime).
+    testImplementation("org.json:json:20240303")
 }

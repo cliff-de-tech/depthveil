@@ -25,10 +25,12 @@ class DraftFiles @Inject constructor(@ApplicationContext context:Context) {
         val out=file.startWrite()
         try{out.write(bytes);file.finishWrite(out)}
         catch(e:Exception){file.failWrite(out);throw e}
+        check(read(file,bytes.size)?.contentEquals(bytes)==true){"Atomic save could not be verified"}
     }
     private fun read(file:AtomicFile,max:Int):ByteArray? {
         val input=try{file.openRead()}catch(e:FileNotFoundException){
-            if(file.baseFile.exists())throw e
+            val base=file.baseFile
+            if(base.exists() || File(base.path+".bak").exists() || File(base.path+".new").exists())throw e
             return null
         }
         return input.use{

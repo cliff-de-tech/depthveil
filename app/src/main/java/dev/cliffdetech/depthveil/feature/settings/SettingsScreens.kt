@@ -9,6 +9,9 @@ import androidx.compose.runtime.*
 import dev.cliffdetech.depthveil.core.model.StorageBreakdown
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.cliffdetech.depthveil.core.designsystem.*
@@ -18,6 +21,7 @@ import java.text.NumberFormat
 @Composable
 fun SettingsScreen(theme: AppTheme, busy: Boolean, setTheme: (AppTheme) -> Unit,
     storage: () -> Unit, onboarding: () -> Unit, compatibility: () -> Unit) {
+    var showFontLicenses by remember{mutableStateOf(false)}
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StudioMargin),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionHeading("Settings", "Make the studio work for you.")
@@ -44,9 +48,32 @@ fun SettingsScreen(theme: AppTheme, busy: Boolean, setTheme: (AppTheme) -> Unit,
         StudioCard {
             TextButton(onClick = onboarding) { Text("Privacy & welcome guide") }
             TextButton(onClick = compatibility) { Text("Wallpaper recovery & compatibility") }
-            Text("Depthveil · 0.0.6-internal")
+            Text("Depthveil · 0.0.8-internal")
+            Text("Compatibility",style=MaterialTheme.typography.titleMedium)
+            Text("Android controls its native clock, notifications and authentication. Depthveil draws only the wallpaper clock. If clocks overlap, use Clock Studio to hide or reposition the app clock, or disable depth. Check your device’s supported lock-screen settings; there is no universal native-clock suppression.")
+            Text("Privacy",style=MaterialTheme.typography.titleMedium)
+            Text("No Depthveil account, backend, ads or analytics. Selected images, masks, presets and drafts remain in app-private storage. Google Play services may need connectivity to install the subject model. Deleting a project does not delete the original gallery photo or a separately committed wallpaper.")
+            Text("Libraries and licensing",style=MaterialTheme.typography.titleMedium)
+            Text("Built with AndroidX, Kotlin, Hilt and Google ML Kit. Outfit, Inter and JetBrains Mono are bundled under the SIL Open Font License 1.1. System families are also available. Full dependency notices remain a release gate.")
+            TextButton(onClick={showFontLicenses=true}){Text("View font licenses")}
         }
     }
+    if(showFontLicenses)FontLicensesDialog{showFontLicenses=false}
+}
+
+@Composable
+private fun FontLicensesDialog(close:()->Unit){
+    val assets=LocalContext.current.assets
+    val notices by produceState<String?>(null,assets){
+        value=withContext(Dispatchers.IO){
+            try{listOf("outfit","inter","jetbrainsmono").joinToString("\\n\\n"){name->
+                assets.open("licenses/$name-OFL.txt").bufferedReader().use{it.readText()}
+            }}catch(_:java.io.IOException){"Font notices unavailable."}
+        }
+    }
+    AlertDialog(onDismissRequest=close,title={Text("Bundled font licenses")},
+        text={Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState())){Text(notices ?: "Loading notices…",style=MaterialTheme.typography.bodySmall)}},
+        confirmButton={TextButton(onClick=close){Text("Close")}})
 }
 
 @Composable

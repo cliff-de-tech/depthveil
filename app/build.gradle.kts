@@ -12,8 +12,8 @@ android {
         applicationId = "dev.cliffdetech.depthveil"
         minSdk = 31
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.0.6-internal"
+        versionCode = 8
+        versionName = "0.0.8-internal"
     }
     buildTypes {
         debug { applicationIdSuffix = ".internal" }

@@ -87,6 +87,7 @@ class StudioViewModel @Inject constructor(
     fun finishOnboarding() = perform { prefs.finishOnboarding(); null }
     fun dismissMessage() { _operation.update { it.copy(message = null) } }
     fun consumeOpened() { _operation.update { it.copy(openedProject = null) } }
+    suspend fun renderSource(assetId:String):Bitmap=images.renderSource(assetId)
     suspend fun preview(assetId: String, edge: Int): Bitmap = images.preview(assetId, edge)
     fun refreshStorage() {
         viewModelScope.launch {

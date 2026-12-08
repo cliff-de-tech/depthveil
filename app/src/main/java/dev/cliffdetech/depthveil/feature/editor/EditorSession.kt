@@ -8,7 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Mutable editing state; saved copies remain independent of applied snapshots. */
-class EditorSession(val source: Bitmap) {
+class EditorSession(val source: Bitmap,val assetId:String) {
     var crop by mutableStateOf(CropConfig())
     var clock by mutableStateOf(ClockStyle()); private set
     var presets by mutableStateOf(emptyList<ClockPreset>())

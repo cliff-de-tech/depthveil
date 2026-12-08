@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -61,7 +62,7 @@ fun EditorScreen(project: Project, vm: StudioViewModel) {
     val session by produceState<EditorSession?>(null, project.id, attempt) {
         value=null;loadFailed=false
         try {
-            val loaded=EditorSession(vm.preview(project.assetId,1024))
+            val loaded=EditorSession(vm.preview(project.assetId,1024),project.assetId)
             vm.loadDraft(project.id,project.assetId)?.let{loaded.restore(it)}
             try{loaded.presets=vm.loadPresets()}
             catch(e:CancellationException){throw e}
@@ -180,9 +181,9 @@ private fun EditorTools(editor: EditorSession, engine: MlKitSubjectEngine, vm:St
 @Composable
 internal fun LayerPreview(editor:EditorSession,clock:Boolean,foreground:Boolean,modifier:Modifier,
     onPan:((Float,Float)->Unit)?=null, guides:Boolean=false, oem:Boolean=false,
-    onPanStart:(()->Unit)?=null,onPanEnd:(()->Unit)?=null) {
+    onPanStart:(()->Unit)?=null,onPanEnd:(()->Unit)?=null,onZoom:((Float)->Unit)?=null) {
     val context=LocalContext.current
-    val renderer=remember { ImportedPreviewRenderer() }
+    val renderer=remember { ImportedPreviewRenderer(context.assets) }
     val mask=editor.mask
     val layer by produceState<Bitmap?>(null,mask,clock,foreground) {
         value=null
@@ -198,7 +199,14 @@ internal fun LayerPreview(editor:EditorSession,clock:Boolean,foreground:Boolean,
         val currentPan by rememberUpdatedState(onPan)
         val currentStart by rememberUpdatedState(onPanStart)
         val currentEnd by rememberUpdatedState(onPanEnd)
-        val panModifier=if(onPan==null) Modifier else Modifier.pointerInput(Unit) {
+        val currentZoom by rememberUpdatedState(onZoom)
+        val panModifier=if(onZoom!=null) Modifier.pointerInput(Unit){
+            // Pinch changes the overall clock size; pan remains an alternative in Position.
+            detectTransformGestures{_,pan,zoom,_->
+                currentZoom?.invoke(zoom)
+                currentPan?.invoke(pan.x/size.width,pan.y/size.height)
+            }
+        }else if(onPan==null) Modifier else Modifier.pointerInput(Unit) {
             detectDragGestures(onDragStart={currentStart?.invoke()},onDragEnd={currentEnd?.invoke()},onDragCancel={currentEnd?.invoke()}) { change,amount ->
                 change.consume()
                 currentPan?.invoke(amount.x/size.width,amount.y/size.height)

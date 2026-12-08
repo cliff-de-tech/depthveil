@@ -92,6 +92,15 @@ class PrivateImages @Inject constructor(@ApplicationContext private val context:
         }
     }
 
+    suspend fun renderSource(id:String):Bitmap=withContext(Dispatchers.IO){
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(fileFor(id))){decoder,info,_->
+            val (w,h)=ImportLimits.wallpaperSize(info.size.width,info.size.height)
+            decoder.setTargetSize(w,h)
+            decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setOnPartialImageListener{false}
+        }
+    }
+
     fun delete(id: String) {
         val file = fileFor(id)
         if (file.exists() && !file.delete()) throw IOException("Private source cleanup failed.")

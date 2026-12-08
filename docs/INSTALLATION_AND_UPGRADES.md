@@ -1,0 +1,7 @@
+# Internal builds and alpha installation
+
+Internal debug app ID: dev.cliffdetech.depthveil.internal. Intended release app ID: dev.cliffdetech.depthveil. The official alpha is planned to use a separately controlled release signing key; no release signing has been configured or published. Different IDs can coexist, but their private files and Room databases do not transfer automatically. Keep the existing app installed until project export/migration is tested or the owner explicitly chooses removal.
+
+An Android update requires a compatible application ID and signing certificate plus a non-decreasing version code. Clean GitHub-hosted CI runners normally create their own default debug keystore; these debug certificates are not guaranteed to match between builds. Do not uninstall merely to test an update. Each current CI artifact contains SHA256SUMS.txt and SIGNING-CERTIFICATE.txt; compare signing fingerprints to the previously installed APK before replacing it. A durable test signing key and owner-approved secure secret configuration are separate tasks; never commit signing keys or expose them in logs. No stable signing was added here.
+
+If the system rejects an update due to signing mismatch, preserve the current app until the owner has a tested backup/export or is willing to lose private data. The official alpha may install alongside it. No user data migration guarantee.

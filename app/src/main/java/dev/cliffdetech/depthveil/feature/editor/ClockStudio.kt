@@ -24,7 +24,7 @@ import dev.cliffdetech.depthveil.feature.library.StudioViewModel
 import kotlin.math.roundToInt
 
 private val tabs=listOf("Layout","Type","Material","Color","Position","Date","Presets")
-private fun Enum<*>.label()=name.lowercase().replace('_',' ').replaceFirstChar { it.uppercase() }
+private fun Enum<*>.label()=if(this is ClockFont && asset!=null)displayName else name.lowercase().replace('_',' ').replaceFirstChar { it.uppercase() }
 private fun hex(c:Int)="#%06X".format(c and 0xffffff)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,12 +50,16 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
         guides=!preview && tab==4 && s.guides,oem=preview && oem,
         onPanStart=editor::beginClockGesture,onPanEnd={
             editor.updateClock(editor.clock.moved(editor.clock.x,editor.clock.y));editor.endClockGesture()
-        })
+        },onZoom=if(!preview && tab==0) { factor ->
+            val c=editor.clock
+            if(factor.isFinite())editor.updateClock(c.copy(size=(c.size*factor).coerceIn(.08f,.38f)))
+        }else null)
     if(preview) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             ToggleRow("Simulate OEM clock",oem){oem=it}
             Text("Illustrative native clock placement. Android controls the real lock screen and wallpaper destinations.")
-            WallpaperApply(editor)
+            Text("Apply uses a higher-resolution local image; foreground detail is limited by the working mask.",style=MaterialTheme.typography.bodySmall)
+            WallpaperApply(editor,vm)
         }
     } else {
     ScrollableTabRow(selectedTabIndex=tab,edgePadding=0.dp) {
@@ -73,6 +77,8 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
         when(tab) {
             0 -> {
                 Choices("Layout",ClockLayout.entries,s.layout){update(s.withLayout(it))}
+                Text("Pinch preview to resize. Use sliders for precise independent dimensions.",style=MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick={update(s.withLayout(s.layout))}){Text("Reset layout size")}
                 ToggleRow("Show clock",s.visible){update(s.copy(visible=it))}
                 ToggleRow("Lock proportions",s.proportional){update(s.copy(proportional=it))}
                 StudioSlider("Size",s.size,.08f.. .38f,100,"%"){update(s.copy(size=it))}
@@ -80,9 +86,9 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
                 StudioSlider("Horizontal stretch",s.scaleX,.4f..1.15f,100,"%"){update(s.width(it))}
             }
             1 -> {
-                Choices("Typeface",ClockFont.entries,s.font){update(s.copy(font=it))}
-                Text("Android system font families; exact glyphs and weight support vary by device.",style=MaterialTheme.typography.bodySmall)
-                StudioSlider("Weight",s.weight.toFloat(),100f..900f,1,""){update(s.copy(weight=it.roundToInt()))}
+                Choices("Typeface",ClockFont.entries,s.font){update(s.copy(font=it,weight=s.weight.coerceAtMost(it.maxWeight)))}
+                Text(if(s.font.asset!=null)"Bundled variable font · 100–${s.font.maxWeight} weight" else "Android system family · available glyphs and weights depend on the device.",style=MaterialTheme.typography.bodySmall)
+                StudioSlider("Weight",s.weight.coerceAtMost(s.font.maxWeight).toFloat(),100f..s.font.maxWeight.toFloat(),1,""){update(s.copy(weight=it.roundToInt()))}
                 StudioSlider("Digit spacing",s.tracking,-.08f.. .2f,100,"%"){update(s.copy(tracking=it))}
                 if(s.layout==ClockLayout.STACKED) StudioSlider("Line spacing",s.lineSpacing,0f.. .5f,100,"%"){update(s.copy(lineSpacing=it))}
                 Choices("Time format",ClockFormat.entries,s.format){update(s.copy(format=it))}
@@ -121,6 +127,23 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
                         }
                     }
                 }
+                val ink=remember(editor.source,editor.crop,s.x,s.y,s.size,s.scaleX,s.scaleY,s.layout){
+                    val image=editor.source
+                    val aspect=9f/19.5f
+                    val region=clockRegion(s,aspect)
+                    val window=cropWindow(image.width,image.height,aspect,editor.crop)
+                    val samples=buildList{
+                        for(i in 0..4)for(j in 0..4){
+                            val x=region.left+(region.right-region.left)*(j+.5f)/5
+                            val y=region.top+(region.bottom-region.top)*(i+.5f)/5
+                            add(image.getPixel((window.left+x*window.width).toInt().coerceIn(0,image.width-1),
+                                (window.top+y*window.height).toInt().coerceIn(0,image.height-1)))
+                        }
+                    }
+                    recommendedInk(samples)
+                }
+                OutlinedButton(onClick={update(s.copy(color=ink))}){Text("Use suggested contrast color")}
+                Text("Suggestion samples the clock area; check transparency and depth visually.",style=MaterialTheme.typography.bodySmall)
                 HexControl("Tint / gradient start",s.color){update(s.copy(color=it))}
                 if(s.finish==ClockFinish.GRADIENT) {
                     HexControl("Gradient end",s.gradientEnd){update(s.copy(gradientEnd=it))}
@@ -136,21 +159,39 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
                 ToggleRow("Fit inside safe canvas",s.fit){update(s.copy(fit=it))}
                 ToggleRow("Foreground depth",s.depth){update(s.copy(depth=it))}
                 ToggleRow("Clock behind subject",s.behind){update(s.copy(behind=it))}
-                if(s.depth && s.behind && editor.mask.any { (it.toInt() and 255)>128 })
-                    Text("Check clock readability. If the subject hides too much, move the clock or bring it forward.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(s.visible && s.depth && s.behind){
+                    val estimate=remember(editor.mask,editor.crop,s){
+                        estimateOcclusion(editor.mask,editor.source.width,editor.source.height,editor.crop,9f/19.5f,clockRegion(s,9f/19.5f))
+                    }
+                    Text("Estimated covered clock region · ${(estimate*100).roundToInt()}%")
+                    if(estimate>.35f)Text("Foreground may hide too much of your clock.",color=MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick={
+                        val next=suggestPlacement(editor.mask,editor.source.width,editor.source.height,editor.crop,9f/19.5f,s)
+                        update(s.copy(x=next.x,y=next.y))
+                    }){Text("Suggest clearer position")}
+                    Text("Placement is optional and undoable; it does not detect actual system notifications.",style=MaterialTheme.typography.bodySmall)
+                }
             }
             5 -> {
                 val d=s.date
                 ToggleRow("Show date",d.visible){update(s.copy(date=d.copy(visible=it)))}
                 Choices("Date format",DateFormatStyle.entries,d.format){update(s.copy(date=d.copy(format=it)))}
-                Choices("Date typeface",ClockFont.entries,d.font){update(s.copy(date=d.copy(font=it)))}
-                StudioSlider("Date weight",d.weight.toFloat(),100f..900f,1,""){update(s.copy(date=d.copy(weight=it.roundToInt())))}
+                Choices("Date typeface",ClockFont.entries,d.font){update(s.copy(date=d.copy(font=it,weight=d.weight.coerceAtMost(it.maxWeight))))}
+                StudioSlider("Date weight",d.weight.coerceAtMost(d.font.maxWeight).toFloat(),100f..d.font.maxWeight.toFloat(),1,""){update(s.copy(date=d.copy(weight=it.roundToInt())))}
                 StudioSlider("Date size",d.size,.025f.. .09f,1000,"‰"){update(s.copy(date=d.copy(size=it)))}
                 HexControl("Date color",d.color){update(s.copy(date=d.copy(color=it)))}
                 StudioSlider("Date opacity",d.opacity,0f..1f,100,"%"){update(s.copy(date=d.copy(opacity=it)))}
-                StudioSlider("Date X",d.x,0f..1f,100,"%"){update(s.copy(date=d.copy(x=it)))}
-                StudioSlider("Date Y",d.y,0f..1f,100,"%"){update(s.copy(date=d.copy(y=it)))}
-                Choices("Date alignment",TextAlignment.entries,d.alignment){update(s.copy(date=d.copy(alignment=it)))}
+                Choices("Date placement",DatePlacement.entries,d.placement){placement->
+                    val next=if(placement==DatePlacement.COMPACT_ROW && s.layout!=ClockLayout.COMPACT)s.withLayout(ClockLayout.COMPACT)else s
+                    update(next.copy(date=d.copy(placement=placement)))
+                }
+                if(d.placement==DatePlacement.INDEPENDENT || !s.visible){
+                    StudioSlider("Date X",d.x,0f..1f,100,"%"){update(s.copy(date=d.copy(x=it)))}
+                    StudioSlider("Date Y",d.y,0f..1f,100,"%"){update(s.copy(date=d.copy(y=it)))}
+                    Choices("Date alignment",TextAlignment.entries,d.alignment){update(s.copy(date=d.copy(alignment=it)))}
+                }else Text(if(d.placement==DatePlacement.COMPACT_ROW && s.layout!=ClockLayout.COMPACT)
+                    "Compact row is used in Compact layout; other layouts place the date above the clock."
+                    else "Date follows the clock position; independent font, color and depth remain editable.",style=MaterialTheme.typography.bodySmall)
                 ToggleRow("Date behind subject",d.behind){update(s.copy(date=d.copy(behind=it)))}
             }
             6 -> Presets(editor,vm)
@@ -178,7 +219,7 @@ private fun <T:Enum<T>> Choices(title:String,options:List<T>,current:T,choose:(T
 @Composable
 private fun ToggleRow(label:String,value:Boolean,change:(Boolean)->Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
-        Text(label,Modifier.weight(1f));Switch(value,change)
+        Text(label,Modifier.weight(1f));Switch(value,change,modifier=Modifier.semantics{contentDescription=label})
     }
 }
 @Composable

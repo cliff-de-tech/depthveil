@@ -11,6 +11,7 @@ import dev.cliffdetech.depthveil.core.model.ClockStyle
 import dev.cliffdetech.depthveil.core.model.ClockText
 import dev.cliffdetech.depthveil.core.model.CropConfig
 import dev.cliffdetech.depthveil.core.model.cropWindow
+import dev.cliffdetech.depthveil.core.model.resolveDatePlacement
 
 /** Builds only a bounded foreground bitmap; source stays immutable. */
 fun maskedBitmap(source: Bitmap, alpha: ByteArray, tint: Int? = null): Bitmap {
@@ -25,27 +26,29 @@ fun maskedBitmap(source: Bitmap, alpha: ByteArray, tint: Int? = null): Bitmap {
     return Bitmap.createBitmap(pixels,source.width,source.height,Bitmap.Config.ARGB_8888)
 }
 
-/** Configurable compositor; the service will adopt this in Phase 5.5. */
-class ImportedPreviewRenderer {
+/** Shared editor and personal wallpaper compositor. */
+class ImportedPreviewRenderer(assets:android.content.res.AssetManager) {
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val glyphs=ClockGlyphRenderer()
+    private val glyphs=ClockGlyphRenderer(assets)
     fun draw(canvas:Canvas,width:Float,height:Float,source:Bitmap,foreground:Bitmap?,
         crop:CropConfig,clock:ClockText?,showForeground:Boolean=true,style:ClockStyle=ClockStyle()) {
         if(width<=0f || height<=0f)return
         val window=cropWindow(source.width,source.height,width/height,crop)
         val dst=RectF(-window.left*width/window.width,-window.top*height/window.height,
             (source.width-window.left)*width/window.width,(source.height-window.top)*height/window.height)
+        val placement=resolveDatePlacement(style,width/height)
+        val renderStyle=placement.style
         canvas.save()
         try {
             canvas.clipRect(0f,0f,width,height)
             paint.alpha=255
             canvas.drawColor(Color.BLACK)
             canvas.drawBitmap(source,null,dst,paint)
-            if(clock!=null && style.behind)glyphs.drawClock(canvas,width,height,clock,style,source,dst)
-            if(clock!=null && style.date.behind)glyphs.drawDate(canvas,width,height,clock,style)
+            if(clock!=null && style.behind)glyphs.drawClock(canvas,width,height,clock,renderStyle,source,dst,placement.clockWidthLimit)
+            if(clock!=null && style.date.behind)glyphs.drawDate(canvas,width,height,clock,renderStyle,placement.dateWidthLimit)
             if(showForeground && foreground!=null && (clock==null || style.depth))canvas.drawBitmap(foreground,null,dst,paint)
-            if(clock!=null && !style.behind)glyphs.drawClock(canvas,width,height,clock,style,source,dst)
-            if(clock!=null && !style.date.behind)glyphs.drawDate(canvas,width,height,clock,style)
+            if(clock!=null && !style.behind)glyphs.drawClock(canvas,width,height,clock,renderStyle,source,dst,placement.clockWidthLimit)
+            if(clock!=null && !style.date.behind)glyphs.drawDate(canvas,width,height,clock,renderStyle,placement.dateWidthLimit)
         }finally{canvas.restore()}
     }
 }

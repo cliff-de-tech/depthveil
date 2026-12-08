@@ -21,7 +21,7 @@ object ClockStyleCodec {
         put("date",JSONObject().apply{
             put("visible",d.visible);put("format",d.format.name);put("font",d.font.name);put("weight",d.weight)
             put("size",d.size.toDouble());put("color",d.color);put("opacity",d.opacity.toDouble())
-            put("x",d.x.toDouble());put("y",d.y.toDouble());put("alignment",d.alignment.name);put("behind",d.behind)
+            put("x",d.x.toDouble());put("y",d.y.toDouble());put("alignment",d.alignment.name);put("behind",d.behind);put("placement",d.placement.name)
         })
     }
     private fun JSONObject.f(key:String)=getDouble(key).toFloat().also{require(it.isFinite())}
@@ -42,6 +42,7 @@ object ClockStyleCodec {
             date=DateStyle(visible=d.getBoolean("visible"),format=DateFormatStyle.valueOf(d.getString("format")),
                 font=ClockFont.valueOf(d.getString("font")),weight=d.getInt("weight"),size=d.f("size"),
                 color=d.getInt("color"),opacity=d.f("opacity"),x=d.f("x"),y=d.f("y"),
-                alignment=TextAlignment.valueOf(d.getString("alignment")),behind=d.getBoolean("behind")))
+                alignment=TextAlignment.valueOf(d.getString("alignment")),behind=d.getBoolean("behind"),
+                placement=DatePlacement.valueOf(d.optString("placement",DatePlacement.INDEPENDENT.name))))
     }
 }

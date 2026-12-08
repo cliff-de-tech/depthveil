@@ -44,10 +44,10 @@ class ClockGlyphRenderer(private val assets:android.content.res.AssetManager) {
         line.computeBounds(bounds,true)
         path.addPath(line,-bounds.centerX(),y)
     }
-    private fun place(w:Float,h:Float,x:Float,y:Float,sx:Float,sy:Float,fit:Boolean,alignment:TextAlignment,stable:RectF?=null){
+    private fun place(w:Float,h:Float,x:Float,y:Float,sx:Float,sy:Float,fit:Boolean,alignment:TextAlignment,stable:RectF?=null,maxWidthFraction:Float=.92f){
         if(stable==null)path.computeBounds(bounds,true) else bounds.set(stable)
         if(bounds.isEmpty)return
-        val factor=if(fit)minOf(1f,w*.92f/(bounds.width()*sx).coerceAtLeast(1f),
+        val factor=if(fit)minOf(1f,w*maxWidthFraction/(bounds.width()*sx).coerceAtLeast(1f),
             h*.90f/(bounds.height()*sy).coerceAtLeast(1f)) else 1f
         val scaleX=sx*factor;val scaleY=sy*factor
         val bw=bounds.width()*scaleX;val bh=bounds.height()*scaleY
@@ -58,9 +58,9 @@ class ClockGlyphRenderer(private val assets:android.content.res.AssetManager) {
         path.transform(matrix);path.computeBounds(bounds,true)
     }
     private fun alpha(color:Int,opacity:Float)=((Color.alpha(color)*opacity).roundToInt().coerceIn(0,255) shl 24) or (color and 0xffffff)
-    fun drawClock(canvas:Canvas,w:Float,h:Float,text:ClockText,s:ClockStyle,source:Bitmap,dst:RectF){
+    fun drawClock(canvas:Canvas,w:Float,h:Float,text:ClockText,s:ClockStyle,source:Bitmap,dst:RectF,maxWidthFraction:Float=.92f){
         if(!s.visible || s.opacity<=0f)return
-        val key=listOf(w,h,text.hours,text.minutes,text.marker,s.layout,s.font,s.weight,s.size,s.scaleX,s.scaleY,s.tracking,s.lineSpacing,s.x,s.y,s.fit)
+        val key=listOf(w,h,text.time,text.hours,text.minutes,text.marker,s.layout,s.font,s.weight,s.size,s.scaleX,s.scaleY,s.tracking,s.lineSpacing,s.x,s.y,s.fit,maxWidthFraction)
         if(clockKey==key){path.set(cachedClock);path.computeBounds(bounds,true)}else{
         reset();paint.typeface=font(s.font,s.weight);paint.textSize=w*s.size;path.reset()
         if(s.layout==ClockLayout.STACKED){
@@ -81,7 +81,7 @@ class ClockGlyphRenderer(private val assets:android.content.res.AssetManager) {
         path.computeBounds(bounds,true)
         reference.set(minOf(-stableWidth/2,bounds.left),minOf(fm.ascent,bounds.top),
             maxOf(stableWidth/2,bounds.right),maxOf(bounds.bottom,fm.descent+if(s.layout==ClockLayout.STACKED)paint.textSize*(1+s.lineSpacing)else 0f))
-        place(w,h,s.x,s.y,s.scaleX,s.scaleY,s.fit,TextAlignment.CENTER,reference)
+        place(w,h,s.x,s.y,s.scaleX,s.scaleY,s.fit,TextAlignment.CENTER,reference,maxWidthFraction)
         cachedClock.set(path);clockKey=key
         }
         if(path.isEmpty)return
@@ -126,14 +126,14 @@ class ClockGlyphRenderer(private val assets:android.content.res.AssetManager) {
         }
         return blurredSource ?: source
     }
-    fun drawDate(canvas:Canvas,w:Float,h:Float,text:ClockText,s:ClockStyle){
+    fun drawDate(canvas:Canvas,w:Float,h:Float,text:ClockText,s:ClockStyle,maxWidthFraction:Float=.92f){
         val d=s.date
         if(!d.visible || d.opacity<=0f)return
-        val key=listOf(w,h,text.date,d.font,d.weight,d.size,d.x,d.y,d.alignment,s.fit)
+        val key=listOf(w,h,text.date,d.font,d.weight,d.size,d.x,d.y,d.alignment,s.fit,maxWidthFraction)
         if(dateKey==key)path.set(cachedDate)else{
             reset();paint.typeface=font(d.font,d.weight);paint.textSize=w*d.size
             path.reset();paint.getTextPath(text.date,0,text.date.length,0f,0f,path)
-            place(w,h,d.x,d.y,1f,1f,s.fit,d.alignment)
+            place(w,h,d.x,d.y,1f,1f,s.fit,d.alignment,maxWidthFraction=maxWidthFraction)
             cachedDate.set(path);dateKey=key
         }
         reset()

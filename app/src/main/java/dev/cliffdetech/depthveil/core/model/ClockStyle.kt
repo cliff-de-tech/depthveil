@@ -15,13 +15,15 @@ enum class ClockFormat { SYSTEM, HOURS_12, HOURS_24 }
 enum class Numerals { LOCAL, LATIN }
 enum class DateFormatStyle { FULL, SHORT, NUMERIC, WEEKDAY }
 enum class TextAlignment { START, CENTER, END }
+enum class DatePlacement { INDEPENDENT, ABOVE_CLOCK, BELOW_CLOCK, COMPACT_ROW }
 
 data class DateStyle(
     val visible:Boolean=true, val format:DateFormatStyle=DateFormatStyle.FULL,
     val font:ClockFont=ClockFont.SANS, val weight:Int=500, val size:Float=.045f,
     val color:Int=0xfff5f3ff.toInt(), val opacity:Float=1f,
     val x:Float=.5f, val y:Float=.13f,
-    val alignment:TextAlignment=TextAlignment.CENTER, val behind:Boolean=true
+    val alignment:TextAlignment=TextAlignment.CENTER, val behind:Boolean=true,
+    val placement:DatePlacement=DatePlacement.INDEPENDENT
 ) {
     init {
         require(weight in 100..900 && size in .025f.. .09f)

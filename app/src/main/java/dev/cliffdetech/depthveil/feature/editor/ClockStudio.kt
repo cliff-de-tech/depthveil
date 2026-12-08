@@ -181,9 +181,17 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
                 StudioSlider("Date size",d.size,.025f.. .09f,1000,"‰"){update(s.copy(date=d.copy(size=it)))}
                 HexControl("Date color",d.color){update(s.copy(date=d.copy(color=it)))}
                 StudioSlider("Date opacity",d.opacity,0f..1f,100,"%"){update(s.copy(date=d.copy(opacity=it)))}
-                StudioSlider("Date X",d.x,0f..1f,100,"%"){update(s.copy(date=d.copy(x=it)))}
-                StudioSlider("Date Y",d.y,0f..1f,100,"%"){update(s.copy(date=d.copy(y=it)))}
-                Choices("Date alignment",TextAlignment.entries,d.alignment){update(s.copy(date=d.copy(alignment=it)))}
+                Choices("Date placement",DatePlacement.entries,d.placement){placement->
+                    val next=if(placement==DatePlacement.COMPACT_ROW && s.layout!=ClockLayout.COMPACT)s.withLayout(ClockLayout.COMPACT)else s
+                    update(next.copy(date=d.copy(placement=placement)))
+                }
+                if(d.placement==DatePlacement.INDEPENDENT || !s.visible){
+                    StudioSlider("Date X",d.x,0f..1f,100,"%"){update(s.copy(date=d.copy(x=it)))}
+                    StudioSlider("Date Y",d.y,0f..1f,100,"%"){update(s.copy(date=d.copy(y=it)))}
+                    Choices("Date alignment",TextAlignment.entries,d.alignment){update(s.copy(date=d.copy(alignment=it)))}
+                }else Text(if(d.placement==DatePlacement.COMPACT_ROW && s.layout!=ClockLayout.COMPACT)
+                    "Compact row is used in Compact layout; other layouts place the date above the clock."
+                    else "Date follows the clock position; independent font, color and depth remain editable.",style=MaterialTheme.typography.bodySmall)
                 ToggleRow("Date behind subject",d.behind){update(s.copy(date=d.copy(behind=it)))}
             }
             6 -> Presets(editor,vm)

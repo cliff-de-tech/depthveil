@@ -40,18 +40,28 @@ class WallpaperSnapshots private constructor(context:Context) {
         require(UUID.fromString(id).toString()==id)
         return File(root,id)
     }
-    private fun state():SnapshotState {
-        val raw=try{pointers.readFully()}catch(_:FileNotFoundException){return SnapshotState()}
-        require(raw.size<=4096)
-        val j=JSONObject(raw.toString(Charsets.UTF_8));require(j.getInt("version")==1)
-        return SnapshotState(j.optString("active").ifEmpty{null},j.optString("candidate").ifEmpty{null})
+    private fun readPointers():SnapshotState? {
+        val input=try{pointers.openRead()}catch(e:FileNotFoundException){
+            // A missing file is not proof of an empty store.
+            val files=if(root.exists())checkNotNull(root.listFiles()){"Snapshot directory unreadable"}else emptyArray()
+            SnapshotPointerCodec.requireEmptyStore(files.map{it.name})
+            return null
+        }
+        return input.use{
+            require(it.channel.size() in 1L..SnapshotPointerCodec.MAX_BYTES.toLong())
+            SnapshotPointerCodec.decode(it.readBytes())
+        }
     }
+    private fun state():SnapshotState=readPointers() ?: SnapshotState()
     private fun publish(s:SnapshotState){
         ensureRoot()
-        val j=JSONObject().put("version",1).put("active",s.active ?: "").put("candidate",s.candidate ?: "")
+        val bytes=SnapshotPointerCodec.encode(s)
         val stream=pointers.startWrite()
-        try{stream.write(j.toString().toByteArray(Charsets.UTF_8));pointers.finishWrite(stream)}
+        try{stream.write(bytes);pointers.finishWrite(stream)}
         catch(e:Exception){pointers.failWrite(stream);throw e}
+        // AtomicFile can log rename/sync failures rather than throwing.
+        // Do not reclaim any previously referenced snapshot until read-back agrees.
+        check(readPointers()==s){"Snapshot pointer commit could not be verified"}
         _changes.value++
     }
     suspend fun current():SnapshotState=withContext(Dispatchers.IO){lock.withLock{state()}}
@@ -66,7 +76,7 @@ class WallpaperSnapshots private constructor(context:Context) {
             require(source.width in 1..1024 && source.height in 1..1024 && mask.size==source.width*source.height)
             val id=UUID.randomUUID().toString()
             val temp=File(root,"$id.part");val target=dir(id)
-            var published=false
+            var publishedDirectory=false
             try{
                 check(temp.mkdir())
                 writePng(source,File(temp,"background.png"))
@@ -78,11 +88,14 @@ class WallpaperSnapshots private constructor(context:Context) {
                     .put("style",ClockStyleCodec.encode(style))
                 File(temp,"scene.json").outputStream().use{it.write(config.toString().toByteArray(Charsets.UTF_8));it.fd.sync()}
                 check(temp.renameTo(target))
-                publish(old.stage(id));published=true
+                publishedDirectory=true
+                publish(old.stage(id))
                 id
             }finally{
                 temp.deleteRecursively()
-                if(!published)target.deleteRecursively()
+                // Preserve the directory if pointer publication was attempted but
+                // its outcome is uncertain; a later verified cleanup may reclaim it.
+                if(!publishedDirectory && target.exists())check(target.deleteRecursively())
             }
         }}
     suspend fun confirm(id:String,accepted:Boolean)=withContext(Dispatchers.IO+NonCancellable){lock.withLock{
@@ -105,17 +118,12 @@ class WallpaperSnapshots private constructor(context:Context) {
         root.walkTopDown().filter{it.isFile}.sumOf{it.length()}
     }}
     suspend fun cleanup()=withContext(Dispatchers.IO+NonCancellable){lock.withLock{
-        // Fail closed on damaged pointers; never assume missing means unreferenced
-        // if snapshot directories exist without a readable pointer.
-        val current=state()
-        val protected=setOfNotNull(current.active,current.candidate)
-        if(protected.isEmpty() && !pointers.baseFile.exists()){
-            return@withLock
-        }
-        root.listFiles()?.forEach{f->
-            val id=f.name.removeSuffix(".part")
-            val valid=runCatching{UUID.fromString(id).toString()==id}.getOrDefault(false)
-            if(valid && f.isDirectory && id !in protected && (f.name==id || f.name=="$id.part")){
+        val current=readPointers() ?: return@withLock
+        val files=checkNotNull(root.listFiles()){"Snapshot directory unreadable"}
+        val directories=files.filter{it.isDirectory}.map{it.name}.toSet()
+        val reclaimable=SnapshotPointerCodec.reclaimable(current,directories)
+        for(f in files){
+            if(f.isDirectory && f.name in reclaimable){
                 check(f.deleteRecursively()){"Snapshot cleanup failed"}
             }
         }

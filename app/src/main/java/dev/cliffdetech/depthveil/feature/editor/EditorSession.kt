@@ -13,6 +13,8 @@ class EditorSession(val source: Bitmap) {
     var clock by mutableStateOf(ClockStyle()); private set
     var presets by mutableStateOf(emptyList<ClockPreset>())
     var presetsAvailable by mutableStateOf(true)
+    var presetSaving by mutableStateOf(false)
+    var presetError by mutableStateOf<String?>(null)
     var saveStatus by mutableStateOf("Saved locally")
     fun snapshot(assetId:String)=SavedDraft(assetId,source.width,source.height,crop,clock,mask)
     fun restore(draft:SavedDraft){

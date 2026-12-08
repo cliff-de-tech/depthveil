@@ -21,8 +21,6 @@ import androidx.compose.ui.unit.dp
 import dev.cliffdetech.depthveil.core.model.*
 import java.util.UUID
 import dev.cliffdetech.depthveil.feature.library.StudioViewModel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CancellationException
 import kotlin.math.roundToInt
 
 private val tabs=listOf("Layout","Type","Material","Color","Position","Date","Presets")
@@ -31,7 +29,7 @@ private fun hex(c:Int)="#%06X".format(c and 0xffffff)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()->Unit) {
+internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()->Unit,saveNow:()->Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var preview by remember { mutableStateOf(false) }
     var oem by remember { mutableStateOf(false) }
@@ -158,7 +156,10 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
             6 -> Presets(editor,vm)
         }
     }
-    Text(editor.saveStatus,style=MaterialTheme.typography.bodySmall)
+    Row(verticalAlignment=Alignment.CenterVertically){
+        Text(editor.saveStatus,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
+        TextButton(onClick=saveNow){Text("Save now")}
+    }
     }
     }
     }
@@ -199,17 +200,15 @@ private fun HexControl(label:String,value:Int,change:(Int)->Unit) {
 private fun Presets(editor:EditorSession,vm:StudioViewModel) {
     var name by remember { mutableStateOf("") }
     var renameId by remember { mutableStateOf<String?>(null) }
-    val scope=rememberCoroutineScope()
-    var saving by remember{mutableStateOf(false)}
-    var error by remember{mutableStateOf<String?>(null)}
+    val saving=editor.presetSaving
+    val error=editor.presetError
     fun persist(rows:List<ClockPreset>){
         if(saving || !editor.presetsAvailable)return
-        saving=true;error=null
-        scope.launch{
-            try{vm.savePresets(rows);editor.presets=rows;name="";renameId=null}
-            catch(e:CancellationException){throw e}
-            catch(_:Exception){error="Preset save failed. Existing presets retained."}
-            finally{saving=false}
+        editor.presetSaving=true;editor.presetError=null
+        vm.enqueuePresets(rows){ok->
+            if(ok){editor.presets=rows;name="";renameId=null}
+            else editor.presetError="Preset save failed. Existing presets retained."
+            editor.presetSaving=false
         }
     }
     Text("Reusable presets",style=MaterialTheme.typography.titleMedium)

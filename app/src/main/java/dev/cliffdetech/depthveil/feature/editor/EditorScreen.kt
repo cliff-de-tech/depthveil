@@ -82,12 +82,12 @@ fun EditorScreen(project: Project, vm: StudioViewModel) {
         }
         return
     }
-    DraftAutosave(project,editor,vm)
-    EditorTools(editor,engine,vm)
+    val saveNow=DraftAutosave(project,editor,vm)
+    EditorTools(editor,engine,vm,saveNow)
 }
 
 @Composable
-private fun EditorTools(editor: EditorSession, engine: MlKitSubjectEngine, vm:StudioViewModel) {
+private fun EditorTools(editor: EditorSession, engine: MlKitSubjectEngine, vm:StudioViewModel,saveNow:()->Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var ready by remember { mutableStateOf<Boolean?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -110,12 +110,15 @@ private fun EditorTools(editor: EditorSession, engine: MlKitSubjectEngine, vm:St
         }
     }
     if(tab==3) {
-        ClockStudio(editor,vm,onBackToMask={tab=2})
+        ClockStudio(editor,vm,onBackToMask={tab=2},saveNow=saveNow)
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StudioMargin),
         verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        Text(editor.saveStatus,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Text(editor.saveStatus,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick=saveNow){Text("Save now")}
+        }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             listOf("Crop","Subject","Mask","Clock Studio").forEachIndexed { index,label ->
                 FilterChip(selected=tab==index,onClick={tab=index},enabled=!busy,label={Text(label)},

@@ -5,7 +5,6 @@ import android.util.AtomicFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.cliffdetech.depthveil.core.model.*
 import java.io.*
-import java.security.MessageDigest
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -47,29 +46,16 @@ class DraftFiles @Inject constructor(@ApplicationContext context:Context) {
             .put("zoom",draft.crop.zoom.toDouble()).put("x",draft.crop.x.toDouble()).put("y",draft.crop.y.toDouble())
             .put("clock",ClockStyleCodec.encode(draft.clock)).toString().toByteArray(Charsets.UTF_8)
         require(header.size in 1..32768)
-        val output=ByteArrayOutputStream()
-        DataOutputStream(output).use{
-            it.writeInt(header.size);it.write(header);it.write(draft.mask)
-            val digest=MessageDigest.getInstance("SHA-256")
-            digest.update(header);it.write(digest.digest(draft.mask))
-        }
-        write(file(id),output.toByteArray())
+        write(file(id),DraftEnvelope.encode(header,draft.mask))
     }
     fun load(id:String):SavedDraft? {
-        val bytes=read(file(id),4+32768+1024*1024+32) ?: return null
-        return DataInputStream(ByteArrayInputStream(bytes)).use{
-            val count=it.readInt();require(count in 1..32768)
-            val header=ByteArray(count);it.readFully(header)
-            val j=JSONObject(header.toString(Charsets.UTF_8));require(j.getInt("version")==1)
-            val asset=j.getString("asset");require(valid(asset))
-            val w=j.getInt("w");val h=j.getInt("h");require(w in 1..1024 && h in 1..1024)
-            val mask=ByteArray(w*h);it.readFully(mask)
-            val checksum=ByteArray(32);it.readFully(checksum);require(it.read()==-1)
-            val digest=MessageDigest.getInstance("SHA-256");digest.update(header)
-            require(MessageDigest.isEqual(checksum,digest.digest(mask)))
-            SavedDraft(asset,w,h,CropConfig(j.getDouble("zoom").toFloat(),j.getDouble("x").toFloat(),j.getDouble("y").toFloat()),
-                ClockStyleCodec.decode(j.getJSONObject("clock")),mask)
-        }
+        val bytes=read(file(id),DraftEnvelope.MAX_BYTES) ?: return null
+        val envelope=DraftEnvelope.decode(bytes)
+        val j=JSONObject(envelope.header.toString(Charsets.UTF_8));require(j.getInt("version")==1)
+        val asset=j.getString("asset");require(valid(asset))
+        val w=j.getInt("w");val h=j.getInt("h");require(w in 1..1024 && h in 1..1024)
+        return SavedDraft(asset,w,h,CropConfig(j.getDouble("zoom").toFloat(),j.getDouble("x").toFloat(),j.getDouble("y").toFloat()),
+            ClockStyleCodec.decode(j.getJSONObject("clock")),envelope.mask)
     }
     fun delete(id:String){file(id).delete()}
     fun loadPresets():List<ClockPreset>{

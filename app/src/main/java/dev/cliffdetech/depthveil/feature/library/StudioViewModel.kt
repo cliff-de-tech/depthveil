@@ -52,8 +52,14 @@ class StudioViewModel @Inject constructor(
             catch(_:Exception){finished(false)}
         }
     }
-    suspend fun loadPresets()=repository.loadPresets()
-    suspend fun savePresets(rows:List<ClockPreset>)=repository.savePresets(rows)
+    suspend fun loadPresets()=draftQueue.withLock{repository.loadPresets()}
+    fun enqueuePresets(rows:List<ClockPreset>,finished:(Boolean)->Unit){
+        viewModelScope.launch(start=CoroutineStart.UNDISPATCHED){
+            try{draftQueue.withLock{repository.savePresets(rows)};finished(true)}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){finished(false)}
+        }
+    }
     fun cleanupStorage()=perform { repository.cleanup(); snapshots.cleanup(); refreshStorage(); null }
 
     private fun perform(action: suspend () -> String?) {

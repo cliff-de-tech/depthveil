@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.collectLatest
 
 /** Snapshot masks are immutable after publication; strokes edit a separate working copy. */
 @Composable
-internal fun DraftAutosave(project:Project,editor:EditorSession,vm:StudioViewModel){
+internal fun DraftAutosave(project:Project,editor:EditorSession,vm:StudioViewModel):()->Unit{
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val tracker=remember(editor){DraftSaveTracker(editor.snapshot(project.assetId))}
     fun flush(){
@@ -26,7 +26,7 @@ internal fun DraftAutosave(project:Project,editor:EditorSession,vm:StudioViewMod
                 if(!ok)tracker.queued=null
                 editor.saveStatus=if(ok){
                     if(editor.snapshot(project.assetId)==draft)"Saved locally" else "Unsaved changes"
-                }else "Save failed · edit or reopen to retry"
+                }else "Save failed · use Save now to retry"
             }
         }
     }
@@ -44,5 +44,6 @@ internal fun DraftAutosave(project:Project,editor:EditorSession,vm:StudioViewMod
         lifecycle.addObserver(observer)
         onDispose{lifecycle.removeObserver(observer);flush()}
     }
+    return {flush()}
 }
 private class DraftSaveTracker(var queued:SavedDraft?,var sequence:Long=0)

@@ -1,0 +1,5 @@
+# Phase 5.6 — Persistence and recovery
+
+Internal v0.0.6. Source implementation includes crop/clock/date/mask restoration, debounced autosave, explicit Save now, global named presets with reuse/rename/delete, duplication of saved drafts, protected active/candidate snapshots, measured local storage categories and confirmed cleanup of unreferenced files. Existing source images remain immutable. No internet backend, schema migration or release signing introduced. See ADR 0002.
+
+CI: lintDebug, testDebugUnitTest, assembleDebug. New JVM tests validate the binary envelope round-trip, corruption, truncation, mask bounds and matching dimensions. Android integration tests, physical A17 verification, Room schema review, fault injection, full-resolution render quality, actual UI polish, remaining Clock Studio criteria and signed alpha are pending. Autosave is best-effort until commit succeeds; no guarantee of zero lost edits after abrupt termination. No claim that all P0 acceptance criteria are met.

@@ -11,6 +11,11 @@ class ClockGlyphRenderer {
     private val line=Path()
     private val glyph=Path()
     private val bounds=RectF()
+    private val reference=RectF()
+    private val cachedClock=Path()
+    private var clockKey:List<Any>?=null
+    private val cachedDate=Path()
+    private var dateKey:List<Any>?=null
     private val matrix=Matrix()
     private var blurredSource:Bitmap?=null
     private var blurKey:Bitmap?=null
@@ -35,8 +40,8 @@ class ClockGlyphRenderer {
         line.computeBounds(bounds,true)
         path.addPath(line,-bounds.centerX(),y)
     }
-    private fun place(w:Float,h:Float,x:Float,y:Float,sx:Float,sy:Float,fit:Boolean,alignment:TextAlignment){
-        path.computeBounds(bounds,true)
+    private fun place(w:Float,h:Float,x:Float,y:Float,sx:Float,sy:Float,fit:Boolean,alignment:TextAlignment,stable:RectF?=null){
+        if(stable==null)path.computeBounds(bounds,true) else bounds.set(stable)
         if(bounds.isEmpty)return
         val factor=if(fit)minOf(1f,w*.92f/(bounds.width()*sx).coerceAtLeast(1f),
             h*.90f/(bounds.height()*sy).coerceAtLeast(1f)) else 1f
@@ -51,6 +56,8 @@ class ClockGlyphRenderer {
     private fun alpha(color:Int,opacity:Float)=((Color.alpha(color)*opacity).roundToInt().coerceIn(0,255) shl 24) or (color and 0xffffff)
     fun drawClock(canvas:Canvas,w:Float,h:Float,text:ClockText,s:ClockStyle,source:Bitmap,dst:RectF){
         if(!s.visible || s.opacity<=0f)return
+        val key=listOf(w,h,text.hours,text.minutes,text.marker,s.layout,s.font,s.weight,s.size,s.scaleX,s.scaleY,s.tracking,s.lineSpacing,s.x,s.y,s.fit)
+        if(clockKey==key){path.set(cachedClock);path.computeBounds(bounds,true)}else{
         reset();paint.typeface=font(s.font,s.weight);paint.textSize=w*s.size;path.reset()
         if(s.layout==ClockLayout.STACKED){
             centered(text.hours,0f,s.tracking);centered(text.minutes,paint.textSize*(1f+s.lineSpacing),s.tracking)
@@ -59,7 +66,20 @@ class ClockGlyphRenderer {
             path.computeBounds(bounds,true);val baseline=bounds.bottom+w*.055f
             paint.textSize=w*.045f;centered(text.marker,baseline,0f)
         }
-        place(w,h,s.x,s.y,s.scaleX,s.scaleY,s.fit,TextAlignment.CENTER)
+        // Reserve stable space across one-/two-digit hours, using font metrics rather
+        // than changing the scale and vertical anchor every minute.
+        paint.textSize=w*s.size
+        val zero=(text.minutes.firstOrNull()?.let{Character.digit(it,10).takeIf{d->d>=0}?.let{d->(it.code-d).toChar()}} ?: '0')
+        val widest=(0..9).maxOf{paint.measureText((zero.code+it).toChar().toString())}
+        val spacing=paint.textSize*s.tracking
+        val stableWidth=if(s.layout==ClockLayout.STACKED)2*widest+spacing else 4*widest+paint.measureText(":")+4*spacing
+        val fm=paint.fontMetrics
+        path.computeBounds(bounds,true)
+        reference.set(minOf(-stableWidth/2,bounds.left),minOf(fm.ascent,bounds.top),
+            maxOf(stableWidth/2,bounds.right),maxOf(bounds.bottom,fm.descent+if(s.layout==ClockLayout.STACKED)paint.textSize*(1+s.lineSpacing)else 0f))
+        place(w,h,s.x,s.y,s.scaleX,s.scaleY,s.fit,TextAlignment.CENTER,reference)
+        cachedClock.set(path);clockKey=key
+        }
         if(path.isEmpty)return
         reset()
         if(s.shadow>0f){
@@ -105,9 +125,14 @@ class ClockGlyphRenderer {
     fun drawDate(canvas:Canvas,w:Float,h:Float,text:ClockText,s:ClockStyle){
         val d=s.date
         if(!d.visible || d.opacity<=0f)return
-        reset();paint.typeface=font(d.font,d.weight);paint.textSize=w*d.size
-        path.reset();paint.getTextPath(text.date,0,text.date.length,0f,0f,path)
-        place(w,h,d.x,d.y,1f,1f,s.fit,d.alignment)
+        val key=listOf(w,h,text.date,d.font,d.weight,d.size,d.x,d.y,d.alignment,s.fit)
+        if(dateKey==key)path.set(cachedDate)else{
+            reset();paint.typeface=font(d.font,d.weight);paint.textSize=w*d.size
+            path.reset();paint.getTextPath(text.date,0,text.date.length,0f,0f,path)
+            place(w,h,d.x,d.y,1f,1f,s.fit,d.alignment)
+            cachedDate.set(path);dateKey=key
+        }
+        reset()
         paint.color=alpha(d.color,d.opacity);canvas.drawPath(path,paint)
     }
 }

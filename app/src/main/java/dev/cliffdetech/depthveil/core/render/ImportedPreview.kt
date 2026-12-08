@@ -25,7 +25,7 @@ fun maskedBitmap(source: Bitmap, alpha: ByteArray, tint: Int? = null): Bitmap {
     return Bitmap.createBitmap(pixels,source.width,source.height,Bitmap.Config.ARGB_8888)
 }
 
-/** Configurable compositor; the service will adopt this in Phase 5.5. */
+/** Shared editor and personal wallpaper compositor. */
 class ImportedPreviewRenderer {
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val glyphs=ClockGlyphRenderer()

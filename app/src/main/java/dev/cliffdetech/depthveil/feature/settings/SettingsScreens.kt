@@ -43,7 +43,7 @@ fun SettingsScreen(theme: AppTheme, busy: Boolean, setTheme: (AppTheme) -> Unit,
         StudioCard {
             TextButton(onClick = onboarding) { Text("Privacy & welcome guide") }
             TextButton(onClick = compatibility) { Text("Internal wallpaper compatibility test") }
-            Text("Depthveil · 0.0.3-internal")
+            Text("Depthveil · 0.0.4-internal")
         }
     }
 }

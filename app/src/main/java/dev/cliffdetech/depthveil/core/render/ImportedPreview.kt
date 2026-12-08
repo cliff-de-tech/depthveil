@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import dev.cliffdetech.depthveil.core.model.ClockStyle
+import dev.cliffdetech.depthveil.core.model.ClockText
 import dev.cliffdetech.depthveil.core.model.CropConfig
 import dev.cliffdetech.depthveil.core.model.cropWindow
 
@@ -23,36 +25,27 @@ fun maskedBitmap(source: Bitmap, alpha: ByteArray, tint: Int? = null): Bitmap {
     return Bitmap.createBitmap(pixels,source.width,source.height,Bitmap.Config.ARGB_8888)
 }
 
-/** Preview compositor; full typography/material configuration comes in Phase 5.4. */
+/** Configurable compositor; the service will adopt this in Phase 5.5. */
 class ImportedPreviewRenderer {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    fun draw(canvas: Canvas, width: Float, height: Float, source: Bitmap, foreground: Bitmap?,
-        crop: CropConfig, clock: SceneTime?, showForeground: Boolean = true) {
-        if(width <= 0f || height <= 0f) return
-        val window = cropWindow(source.width, source.height, width/height,crop)
-        val dst = RectF(-window.left*width/window.width, -window.top*height/window.height,
-            (source.width-window.left)*width/window.width, (source.height-window.top)*height/window.height)
+    private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val glyphs=ClockGlyphRenderer()
+    fun draw(canvas:Canvas,width:Float,height:Float,source:Bitmap,foreground:Bitmap?,
+        crop:CropConfig,clock:ClockText?,showForeground:Boolean=true,style:ClockStyle=ClockStyle()) {
+        if(width<=0f || height<=0f)return
+        val window=cropWindow(source.width,source.height,width/height,crop)
+        val dst=RectF(-window.left*width/window.width,-window.top*height/window.height,
+            (source.width-window.left)*width/window.width,(source.height-window.top)*height/window.height)
         canvas.save()
         try {
             canvas.clipRect(0f,0f,width,height)
             paint.alpha=255
             canvas.drawColor(Color.BLACK)
             canvas.drawBitmap(source,null,dst,paint)
-            if(clock != null) {
-                paint.color=Color.WHITE
-                paint.textAlign=Paint.Align.CENTER
-                paint.typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
-                paint.textSize=width*.045f
-                canvas.drawText(clock.date,width*.5f,height*.13f,paint)
-                paint.typeface=Typeface.create("sans-serif-condensed",Typeface.BOLD)
-                paint.textSize=width*.25f
-                canvas.save()
-                canvas.translate(width*.5f,height*.30f)
-                canvas.scale(minOf(.9f,width*.9f/paint.measureText(clock.time).coerceAtLeast(1f)),1.9f)
-                canvas.drawText(clock.time,0f,-(paint.ascent()+paint.descent())/2f,paint)
-                canvas.restore()
-            }
-            if(showForeground && foreground != null) canvas.drawBitmap(foreground,null,dst,paint)
-        } finally { canvas.restore() }
+            if(clock!=null && style.behind)glyphs.drawClock(canvas,width,height,clock,style,source,dst)
+            if(clock!=null && style.date.behind)glyphs.drawDate(canvas,width,height,clock,style)
+            if(showForeground && foreground!=null && (clock==null || style.depth))canvas.drawBitmap(foreground,null,dst,paint)
+            if(clock!=null && !style.behind)glyphs.drawClock(canvas,width,height,clock,style,source,dst)
+            if(clock!=null && !style.date.behind)glyphs.drawDate(canvas,width,height,clock,style)
+        }finally{canvas.restore()}
     }
 }

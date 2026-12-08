@@ -7,7 +7,7 @@
 | 2 | Product blueprint v1.1.0, complete Clock Studio | Defined |
 | 3 | System architecture | Specification established; implementation pending |
 | 4 | Production-grade Figma UI/UX | v1.1 approved |
-| 5 | Application implementation | 5.1 merged; 5.2 CI passed, merge pending; 5.3 source proposed |
+| 5 | Application implementation | 5.1 merged; 5.2 CI passed, merge pending; 5.3 source proposed; 5.4 Clock Studio source proposed |
 | 6 | Cloud compilation, tests and signing | Internal CI verified for 5.1; release signing pending |
 | 7 | Feature-complete v0.1.0 alpha APK | Planned |
 | 8 | Galaxy A17 hands-on testing | Planned |

@@ -36,14 +36,14 @@ fun SettingsScreen(theme: AppTheme, busy: Boolean, setTheme: (AppTheme) -> Unit,
         StudioCard {
             Text("Selected images are copied into private app storage. No account or image uploads.")
             TextButton(onClick = storage) { Text("Local storage") }
-            Text("AI model setup is not integrated in this engineering milestone.",
+            Text("AI model setup and readiness are available inside the wallpaper editor.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("Support", style = MaterialTheme.typography.titleMedium)
         StudioCard {
             TextButton(onClick = onboarding) { Text("Privacy & welcome guide") }
             TextButton(onClick = compatibility) { Text("Internal wallpaper compatibility test") }
-            Text("Depthveil · 0.0.2-internal")
+            Text("Depthveil · 0.0.3-internal")
         }
     }
 }

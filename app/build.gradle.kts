@@ -12,8 +12,8 @@ android {
         applicationId = "dev.cliffdetech.depthveil"
         minSdk = 31
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.0.2-internal"
+        versionCode = 3
+        versionName = "0.0.3-internal"
     }
     buildTypes {
         debug { applicationIdSuffix = ".internal" }
@@ -30,6 +30,8 @@ kapt {
     arguments { arg("room.schemaLocation", "$projectDir/schemas") }
 }
 dependencies {
+    implementation(libs.mlkit.subject)
+    implementation(libs.coroutines.play.services)
     implementation(libs.hilt.android)
     kapt(libs.hilt.compiler)
     implementation(libs.room.runtime)

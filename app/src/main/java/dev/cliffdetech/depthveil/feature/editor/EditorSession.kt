@@ -1,0 +1,49 @@
+package dev.cliffdetech.depthveil.feature.editor
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.*
+import dev.cliffdetech.depthveil.core.model.*
+import dev.cliffdetech.depthveil.core.render.maskedBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Ephemeral draft; persisted revision/snapshot support is a separate gate. */
+class EditorSession(val source: Bitmap) {
+    var crop by mutableStateOf(CropConfig())
+    var mask by mutableStateOf(ByteArray(source.width*source.height)); private set
+    var subjects by mutableStateOf(emptyList<SubjectPatch>()); private set
+    var selected by mutableStateOf(emptySet<Int>()); private set
+    var historyVersion by mutableIntStateOf(0); private set
+    private val history = MaskHistory()
+    private var stroke: ByteArray? = null
+    val canUndo get() = historyVersion.let { history.canUndo }
+    val canRedo get() = historyVersion.let { history.canRedo }
+
+    fun detected(patches: List<SubjectPatch>) {
+        subjects = patches
+        selected = patches.indices.toSet()
+        replace(unionMask(source.width,source.height,patches))
+    }
+    fun select(index: Int) {
+        selected = if(index in selected) selected-index else selected+index
+        replace(unionMask(source.width,source.height,subjects.filterIndexed { i,_ -> i in selected }))
+    }
+    fun clear() { selected = emptySet(); replace(ByteArray(mask.size)) }
+    private fun replace(next: ByteArray) {
+        history.record(mask); mask=next; historyVersion++
+    }
+    fun beginStroke() { stroke=mask.copyOf() }
+    fun stroke(x0: Float,y0: Float,x1: Float,y1: Float,brush: Float,restore: Boolean,softness: Float) {
+        val working = stroke ?: return
+        paintSegment(working,source.width,source.height,x0,y0,x1,y1,brush/2f,restore,softness)
+    }
+    fun endStroke() {
+        val working=stroke ?: return
+        stroke=null
+        replace(working)
+    }
+    fun cancelStroke() { stroke=null }
+    fun undo() { history.undo(mask)?.let { mask=it; historyVersion++ } }
+    fun redo() { history.redo(mask)?.let { mask=it; historyVersion++ } }
+    suspend fun overlay(tint: Int?) = withContext(Dispatchers.Default) { maskedBitmap(source,mask,tint) }
+}

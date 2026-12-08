@@ -50,7 +50,18 @@ class MainActivity : ComponentActivity() {
                     val current = prefs
                     if (current == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
-                    } else StudioApp(vm, current.theme, current.onboarded)
+                    } else if (!current.onboarded) {
+                        val operation by vm.operation.collectAsStateWithLifecycle()
+                        Scaffold(snackbarHost = {
+                            val host = remember { SnackbarHostState() }
+                            LaunchedEffect(operation.message) {
+                                operation.message?.let { host.showSnackbar(it); vm.dismissMessage() }
+                            }
+                            SnackbarHost(host)
+                        }) { padding ->
+                            Box(Modifier.padding(padding)) { WelcomeScreen(false, operation.busy, vm::finishOnboarding) }
+                        }
+                    } else StudioApp(vm, current.theme)
                 }
             }
         }
@@ -59,7 +70,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StudioApp(vm: StudioViewModel, theme: AppTheme, onboarded: Boolean) {
+private fun StudioApp(vm: StudioViewModel, theme: AppTheme) {
     val projects by vm.projects.collectAsStateWithLifecycle()
     val operation by vm.operation.collectAsStateWithLifecycle()
     val storageBytes by vm.storedBytes.collectAsStateWithLifecycle()
@@ -77,11 +88,6 @@ private fun StudioApp(vm: StudioViewModel, theme: AppTheme, onboarded: Boolean) 
     }
     LaunchedEffect(operation.openedProject) {
         operation.openedProject?.let { nav.navigate("project/$it"); vm.consumeOpened() }
-    }
-    LaunchedEffect(onboarded, route) {
-        if (onboarded && route == "welcome") {
-            nav.navigate("home") { popUpTo("welcome") { inclusive = true }; launchSingleTop = true }
-        }
     }
     Scaffold(snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -114,9 +120,8 @@ private fun StudioApp(vm: StudioViewModel, theme: AppTheme, onboarded: Boolean) 
             }
         }
     ) { padding ->
-        NavHost(nav, startDestination = if (onboarded) "home" else "welcome",
+        NavHost(nav, startDestination = "home",
             modifier = Modifier.padding(padding).fillMaxSize()) {
-            composable("welcome") { WelcomeScreen(false, operation.busy, vm::finishOnboarding) }
             composable("guide") { WelcomeScreen(true, false) { nav.popBackStack() } }
             composable("home") { LibraryScreen(projects, operation.busy, vm, importImage) { nav.navigate("project/$it") } }
             composable("create") {

@@ -26,7 +26,8 @@ class StudioViewModel @Inject constructor(
 ) : ViewModel() {
     private val _operation = MutableStateFlow(Operation())
     val operation = _operation.asStateFlow()
-    val preferences = prefs.preferences.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val preferences = prefs.preferences.map<dev.cliffdetech.depthveil.core.model.Preferences, dev.cliffdetech.depthveil.core.model.Preferences?> { it }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val projects = repository.observeProjects().map<List<Project>, List<Project>?> { it }
         .catch { _operation.value = Operation(message = "Could not read the local library."); emit(null) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)

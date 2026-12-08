@@ -30,6 +30,7 @@ import dev.cliffdetech.depthveil.core.designsystem.*
 import dev.cliffdetech.depthveil.core.model.AppTheme
 import dev.cliffdetech.depthveil.feature.library.*
 import dev.cliffdetech.depthveil.feature.settings.*
+import dev.cliffdetech.depthveil.feature.editor.EditorScreen
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -91,11 +92,12 @@ private fun StudioApp(vm: StudioViewModel, theme: AppTheme) {
     }
     Scaffold(snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            if (route in listOf("storage", "compatibility", "project/{id}", "guide")) {
+            if (route in listOf("storage", "compatibility", "project/{id}", "guide", "editor/{id}")) {
                 TopAppBar(title = { Text(when(route) {
                     "storage" -> "Local storage"
                     "compatibility" -> "Compatibility experiment"
                     "guide" -> "Privacy & welcome"
+                    "editor/{id}" -> "Wallpaper editor"
                     else -> "Project details"
                 }) }, navigationIcon = {
                     IconButton(onClick = { nav.popBackStack() }, modifier = Modifier.size(48.dp)) {
@@ -146,6 +148,10 @@ private fun StudioApp(vm: StudioViewModel, theme: AppTheme) {
                 StorageScreen(storageBytes, projects?.size, vm::refreshStorage)
             }
             composable("compatibility") { CompatibilityScreen() }
+            composable("editor/{id}") { backStack ->
+                val project = projects?.firstOrNull { it.id == backStack.arguments?.getString("id") }
+                if (project == null) Text("Project unavailable or loading.") else EditorScreen(project, vm)
+            }
             composable("project/{id}") { backStack ->
                 val project = projects?.firstOrNull { it.id == backStack.arguments?.getString("id") }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StudioMargin),
@@ -155,7 +161,8 @@ private fun StudioApp(vm: StudioViewModel, theme: AppTheme) {
                         Text(project.name, style = MaterialTheme.typography.headlineMedium)
                         ProjectPreview(project, vm, 1024, Modifier.fillMaxWidth().height(360.dp))
                         Text("${project.width} × ${project.height} · ${project.sizeBytes} bytes")
-                        Text("Source saved. Crop, AI extraction and Clock Studio will be integrated in subsequent milestones. This draft cannot be applied yet.")
+                        PrimaryAction("Edit wallpaper", { nav.navigate("editor/${project.id}") })
+                        Text("Source saved. Editor changes are temporary in this internal build; imported wallpapers cannot be applied yet.")
                     }
                 }
             }
@@ -174,7 +181,7 @@ private fun WelcomeScreen(revisit: Boolean, busy: Boolean, finish: () -> Unit) {
         }
         StudioCard {
             Text("Local AI", style = MaterialTheme.typography.titleMedium)
-            Text("The planned subject model needs an initial download. Local inference and manual editing are not yet integrated in this build.")
+            Text("The optional subject model needs an initial Google Play services download. Manual masking remains available without AI.")
         }
         StudioCard {
             Text("Android compatibility", style = MaterialTheme.typography.titleMedium)

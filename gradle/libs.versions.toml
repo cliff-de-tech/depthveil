@@ -13,7 +13,12 @@ lifecycle = "2.8.7"
 navigation = "2.8.9"
 coroutines = "1.10.1"
 
+subjectSegmentation = "16.0.0-beta1"
+
 [libraries]
+mlkit-subject = { module = "com.google.android.gms:play-services-mlkit-subject-segmentation", version.ref = "subjectSegmentation" }
+coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
+
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }

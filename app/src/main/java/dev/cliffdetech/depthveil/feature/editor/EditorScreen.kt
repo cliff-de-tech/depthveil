@@ -32,6 +32,11 @@ import androidx.compose.ui.unit.dp
 import dev.cliffdetech.depthveil.core.designsystem.*
 import dev.cliffdetech.depthveil.core.imaging.MlKitSubjectEngine
 import dev.cliffdetech.depthveil.core.model.CropConfig
+import dev.cliffdetech.depthveil.core.model.formatClock
+import java.time.ZonedDateTime
+import java.util.Locale
+import android.text.format.DateFormat
+import androidx.compose.foundation.horizontalScroll
 import dev.cliffdetech.depthveil.core.model.Project
 import dev.cliffdetech.depthveil.core.render.*
 import dev.cliffdetech.depthveil.core.model.nextMinuteDelay
@@ -89,8 +94,8 @@ private fun EditorTools(editor: EditorSession, engine: MlKitSubjectEngine) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StudioMargin),
         verticalArrangement=Arrangement.spacedBy(16.dp)) {
         Text("Internal editor · changes are temporary",color=MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            listOf("Crop","Subject","Mask","Preview").forEachIndexed { index,label ->
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            listOf("Crop","Subject","Mask","Clock Studio").forEachIndexed { index,label ->
                 FilterChip(selected=tab==index,onClick={tab=index},enabled=!busy,label={Text(label)},
                     modifier=Modifier.heightIn(min=48.dp))
             }
@@ -140,25 +145,17 @@ private fun EditorTools(editor: EditorSession, engine: MlKitSubjectEngine) {
             }
             2 -> {
                 MaskTools(editor)
-                PrimaryAction("Preview depth",{tab=3})
+                PrimaryAction("Open Clock Studio",{tab=3})
             }
-            3 -> {
-                var foreground by remember { mutableStateOf(true) }
-                LayerPreview(editor,true,foreground,Modifier.fillMaxWidth().height(420.dp))
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Switch(foreground,{foreground=it}); Spacer(Modifier.width(8.dp)); Text("Foreground depth")
-                }
-                Text("Sample clock only. Final Clock Studio, saved masks and applying imported wallpapers are not available in this milestone.")
-                OutlinedButton(onClick={tab=2}){Text("Refine mask")}
-            }
+            3 -> ClockStudio(editor)
         }
         message?.let{Text(it,color=MaterialTheme.colorScheme.error)}
     }
 }
 
 @Composable
-private fun LayerPreview(editor:EditorSession,clock:Boolean,foreground:Boolean,modifier:Modifier,
-    onPan:((Float,Float)->Unit)?=null) {
+internal fun LayerPreview(editor:EditorSession,clock:Boolean,foreground:Boolean,modifier:Modifier,
+    onPan:((Float,Float)->Unit)?=null, guides:Boolean=false, oem:Boolean=false) {
     val context=LocalContext.current
     val renderer=remember { ImportedPreviewRenderer() }
     val mask=editor.mask
@@ -166,19 +163,32 @@ private fun LayerPreview(editor:EditorSession,clock:Boolean,foreground:Boolean,m
         value=null
         if(foreground) value=editor.overlay(if(clock)null else AndroidColor.rgb(139,92,246))
     }
-    var time by remember { mutableStateOf(sceneTime(context)) }
+    var now by remember { mutableStateOf(ZonedDateTime.now()) }
+    val style=editor.clock
+    val time=formatClock(now,Locale.getDefault(),DateFormat.is24HourFormat(context),style)
     LaunchedEffect(clock) {
-        if(clock) while(true) { time=sceneTime(context);delay(nextMinuteDelay(System.currentTimeMillis())) }
+        if(clock) while(true) { now=ZonedDateTime.now();delay(nextMinuteDelay(System.currentTimeMillis())) }
     }
     Box(modifier,contentAlignment=Alignment.Center) {
-        val panModifier=if(onPan==null) Modifier else Modifier.pointerInput(onPan) {
+        val currentPan by rememberUpdatedState(onPan)
+        val panModifier=if(onPan==null) Modifier else Modifier.pointerInput(Unit) {
             detectDragGestures { change,amount ->
                 change.consume()
-                onPan(amount.x/size.width,amount.y/size.height)
+                currentPan?.invoke(amount.x/size.width,amount.y/size.height)
             }
         }
         Canvas(Modifier.fillMaxHeight().aspectRatio(9f/19.5f).then(panModifier)) {
-            renderer.draw(drawContext.canvas.nativeCanvas,size.width,size.height,editor.source,layer,editor.crop,if(clock)time else null,foreground)
+            renderer.draw(drawContext.canvas.nativeCanvas,size.width,size.height,editor.source,layer,editor.crop,if(clock)time else null,foreground,style)
+            if(guides) {
+                drawLine(Color.White.copy(alpha=.45f),Offset(size.width/2,0f),Offset(size.width/2,size.height),strokeWidth=1f)
+                drawLine(Color.White.copy(alpha=.45f),Offset(0f,size.height/2),Offset(size.width,size.height/2),strokeWidth=1f)
+            }
+            if(oem) {
+                val p=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color=AndroidColor.WHITE;textSize=size.width*.18f;textAlign=android.graphics.Paint.Align.CENTER
+                }
+                drawContext.canvas.nativeCanvas.drawText(time.time,size.width*.5f,size.height*.28f,p)
+            }
         }
     }
 }

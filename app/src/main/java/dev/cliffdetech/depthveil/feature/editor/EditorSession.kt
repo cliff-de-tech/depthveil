@@ -10,6 +10,27 @@ import kotlinx.coroutines.withContext
 /** Ephemeral draft; persisted revision/snapshot support is a separate gate. */
 class EditorSession(val source: Bitmap) {
     var crop by mutableStateOf(CropConfig())
+    var clock by mutableStateOf(ClockStyle()); private set
+    var presets by mutableStateOf(emptyList<ClockPreset>())
+    private val clockUndo=ArrayDeque<ClockStyle>()
+    private val clockRedo=ArrayDeque<ClockStyle>()
+    var clockHistoryVersion by mutableIntStateOf(0); private set
+    val canUndoClock get()=clockHistoryVersion.let { clockUndo.isNotEmpty() }
+    val canRedoClock get()=clockHistoryVersion.let { clockRedo.isNotEmpty() }
+    fun updateClock(next:ClockStyle) {
+        if(next==clock)return
+        clockUndo.addLast(clock)
+        while(clockUndo.size>32)clockUndo.removeFirst()
+        clockRedo.clear();clock=next;clockHistoryVersion++
+    }
+    fun undoClock() {
+        val previous=clockUndo.removeLastOrNull() ?: return
+        clockRedo.addLast(clock);clock=previous;clockHistoryVersion++
+    }
+    fun redoClock() {
+        val next=clockRedo.removeLastOrNull() ?: return
+        clockUndo.addLast(clock);clock=next;clockHistoryVersion++
+    }
     var mask by mutableStateOf(ByteArray(source.width*source.height)); private set
     var subjects by mutableStateOf(emptyList<SubjectPatch>()); private set
     var selected by mutableStateOf(emptySet<Int>()); private set

@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Depthveil" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">#0C0914</item>
+        <item name="android:colorAccent">#8B5CF6</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

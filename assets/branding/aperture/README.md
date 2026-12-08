@@ -1,0 +1,3 @@
+# Official DV Aperture assets
+
+Selected concept 02. SVG source artwork and adaptive launcher resources from the approved original concept. Copy android-res contents to app/src/main/res when the Android project is scaffolded; set android:icon="@mipmap/ic_launcher". Verify launcher masks on physical devices. Raster and outlined wordmark variants remain in the original brand package, not in this initial commit. See docs/BRAND_GUIDELINES.md. No fonts bundled.

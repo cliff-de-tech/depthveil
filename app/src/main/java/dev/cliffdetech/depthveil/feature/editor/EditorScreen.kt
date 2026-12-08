@@ -62,7 +62,7 @@ fun EditorScreen(project: Project, vm: StudioViewModel) {
     val session by produceState<EditorSession?>(null, project.id, attempt) {
         value=null;loadFailed=false
         try {
-            val loaded=EditorSession(vm.preview(project.assetId,1024))
+            val loaded=EditorSession(vm.preview(project.assetId,1024),project.assetId)
             vm.loadDraft(project.id,project.assetId)?.let{loaded.restore(it)}
             try{loaded.presets=vm.loadPresets()}
             catch(e:CancellationException){throw e}

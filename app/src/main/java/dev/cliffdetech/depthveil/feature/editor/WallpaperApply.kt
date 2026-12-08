@@ -18,12 +18,13 @@ import dev.cliffdetech.depthveil.core.data.WallpaperSnapshots
 import dev.cliffdetech.depthveil.core.model.SnapshotState
 import dev.cliffdetech.depthveil.core.designsystem.PrimaryAction
 import dev.cliffdetech.depthveil.wallpaper.PersonalWallpaperService
+import dev.cliffdetech.depthveil.feature.library.StudioViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Explicit confirmation only; an activity result is not proof of revision identity. */
 @Composable
-internal fun WallpaperApply(editor:EditorSession?){
+internal fun WallpaperApply(editor:EditorSession?,vm:StudioViewModel?=null){
     val context=LocalContext.current
     val store=remember{WallpaperSnapshots.get(context)}
     val scope=rememberCoroutineScope()
@@ -84,13 +85,18 @@ internal fun WallpaperApply(editor:EditorSession?){
             }}){Text("Discard candidate")}
         }
         editor!=null->PrimaryAction("Apply live wallpaper",{
-            val source=editor.source
             val mask=editor.mask.copyOf()
+            val maskWidth=editor.source.width
+            val maskHeight=editor.source.height
+            val assetId=editor.assetId
             val crop=editor.crop
             val style=editor.clock
             run{
-                val id=store.stage(source,mask,crop,style)
+                message="Preparing detailed wallpaper assets…"
+                val source=checkNotNull(vm).renderSource(assetId)
+                val id=try{store.stage(source,mask,maskWidth,maskHeight,crop,style)}finally{source.recycle()}
                 state=store.current()
+                message="Wallpaper prepared. Confirm your selection after the system picker."
                 open(id)
             }
         },!busy)

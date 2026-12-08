@@ -58,7 +58,8 @@ internal fun ClockStudio(editor:EditorSession,vm:StudioViewModel,onBackToMask:()
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             ToggleRow("Simulate OEM clock",oem){oem=it}
             Text("Illustrative native clock placement. Android controls the real lock screen and wallpaper destinations.")
-            WallpaperApply(editor)
+            Text("Apply uses a higher-resolution local image; foreground detail is limited by the working mask.",style=MaterialTheme.typography.bodySmall)
+            WallpaperApply(editor,vm)
         }
     } else {
     ScrollableTabRow(selectedTabIndex=tab,edgePadding=0.dp) {

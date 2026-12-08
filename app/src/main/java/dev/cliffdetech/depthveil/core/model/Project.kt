@@ -36,6 +36,16 @@ object ImportLimits {
     const val MAX_PIXELS = 100_000_000L
     const val MAX_DIMENSION = 24_000
     const val PREVIEW_EDGE = 1024
+    const val WALLPAPER_EDGE = 2340
+    const val WALLPAPER_PIXELS = 3_000_000L
+    fun acceptsWallpaper(width:Int,height:Int):Boolean =
+        width in 1..WALLPAPER_EDGE && height in 1..WALLPAPER_EDGE && width.toLong()*height<=WALLPAPER_PIXELS
+    fun wallpaperSize(width:Int,height:Int):Pair<Int,Int>{
+        require(accepts(width,height))
+        val scale=minOf(1.0,WALLPAPER_EDGE.toDouble()/maxOf(width,height),
+            kotlin.math.sqrt(WALLPAPER_PIXELS.toDouble()/(width.toLong()*height)))
+        return (width*scale).toInt().coerceAtLeast(1) to (height*scale).toInt().coerceAtLeast(1)
+    }
     fun accepts(width: Int, height: Int): Boolean =
         width in 1..MAX_DIMENSION && height in 1..MAX_DIMENSION &&
             width.toLong() * height <= MAX_PIXELS
